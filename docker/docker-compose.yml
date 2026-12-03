@@ -12,6 +12,11 @@ services:
       - integration
     volumes:
       - ./create_tables.sql:/docker-entrypoint-initdb.d/create_tables.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "vault"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
   rabbitmq:
     image: rabbitmq:4-management
     ports:
@@ -19,6 +24,11 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
     networks:
       - integration
   vault:
@@ -30,6 +40,11 @@ services:
       VAULT_DEV_ROOT_TOKEN_ID: "vault-plaintext-root-token"
     volumes:
       - ../config:/config
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
     networks:
       - integration
 

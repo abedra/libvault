@@ -4,6 +4,10 @@ on: [push]
 
 env:
   BUILD_TYPE: Release
+  # AddressSanitizer + UndefinedBehaviorSanitizer. With recovery off, any
+  # finding aborts the test, so it fails the job.
+  SANITIZE: -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+  UBSAN_OPTIONS: print_stacktrace=1
 
 jobs:
   format:
@@ -81,3 +85,88 @@ jobs:
         cmake -S test/package -B build-subdirectory -DLIBVAULT_SOURCE_DIR=$GITHUB_WORKSPACE
         cmake --build build-subdirectory --parallel
         build-subdirectory/consumer
+
+  sanitizers:
+    name: sanitizers (${{ matrix.compiler.cxx }})
+    runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - { cc: gcc-16, cxx: g++-16, pkg: g++-16 }
+          - { cc: clang-22, cxx: clang++-22, pkg: clang-22 libclang-rt-22-dev }
+
+    env:
+      CC: ${{ matrix.compiler.cc }}
+      CXX: ${{ matrix.compiler.cxx }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libcurl4-openssl-dev ${{ matrix.compiler.pkg }}
+
+    - name: Configure
+      run: >
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        "-DCMAKE_CXX_FLAGS=$SANITIZE"
+        "-DCMAKE_EXE_LINKER_FLAGS=$SANITIZE"
+        "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
+
+    - name: Build
+      run: cmake --build build --parallel
+
+    - name: Test
+      working-directory: build
+      run: ctest --output-on-failure
+
+  integration:
+    name: integration tests
+    runs-on: ubuntu-26.04
+
+    env:
+      CC: gcc-16
+      CXX: g++-16
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libcurl4-openssl-dev g++-16
+
+    - name: Start Vault, Postgres and RabbitMQ
+      run: docker compose -f docker/docker-compose.yml up -d --wait --wait-timeout 180
+
+    - name: Configure Vault
+      run: script/bootstrap
+
+    - name: Configure
+      run: >
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        -DLIBVAULT_BUILD_INTEGRATION_TESTS=ON
+        -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        "-DCMAKE_CXX_FLAGS=$SANITIZE"
+        "-DCMAKE_EXE_LINKER_FLAGS=$SANITIZE"
+        "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
+
+    - name: Build
+      run: cmake --build build --parallel
+
+    - name: Test
+      run: |
+        . ./.env
+        cd build && ctest --output-on-failure
+
+    - name: Service logs
+      if: failure()
+      run: docker compose -f docker/docker-compose.yml logs
+
+    - name: Stop services
+      if: always()
+      run: docker compose -f docker/docker-compose.yml down -v

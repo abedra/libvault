@@ -52,8 +52,12 @@ history.
 - Tests use Catch2 v3.
 - CI runs on Ubuntu 26.04 with GCC 13–16 and Clang 19–22, treats warnings as
   errors, checks formatting, and builds a consumer against the installed
-  library with `find_package`, pkg-config and `add_subdirectory`.
-- The development Vault, Postgres and RabbitMQ images are pinned, and
+  library with `find_package`, pkg-config and `add_subdirectory`. It also runs
+  the unit tests under AddressSanitizer and UndefinedBehaviorSanitizer, and
+  runs the integration tests, built with the same sanitizers, against the
+  docker-compose services.
+- The development Vault, Postgres and RabbitMQ images are pinned and have
+  healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.
 
 [Unreleased]: https://github.com/abedra/libvault/compare/0.63.0...HEAD
