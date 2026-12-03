@@ -1,6 +1,8 @@
 #pragma once
 #include "VaultClient.h"
 #include "json.hpp"
+#include <initializer_list>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,6 +27,35 @@ inline nlohmann::json create_json(const Vault::Parameters &parameters) {
     }
   }
   return json;
+}
+
+// Walks `keys` into the JSON document in `body` and returns the string found
+// there. Returns std::nullopt, without throwing, if the body is not valid JSON,
+// a key is missing, or the value is not a string.
+inline std::optional<std::string>
+extract_string(const std::string &body,
+               std::initializer_list<const char *> keys) {
+  const auto json = nlohmann::json::parse(body, nullptr, false);
+  if (json.is_discarded()) {
+    return std::nullopt;
+  }
+
+  const nlohmann::json *node = &json;
+  for (const auto *key : keys) {
+    if (!node->is_object()) {
+      return std::nullopt;
+    }
+    auto it = node->find(key);
+    if (it == node->end()) {
+      return std::nullopt;
+    }
+    node = &*it;
+  }
+
+  if (!node->is_string()) {
+    return std::nullopt;
+  }
+  return node->get<std::string>();
 }
 
 } // namespace helpers

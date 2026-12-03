@@ -44,7 +44,7 @@ template <typename Name, typename T> struct Tiny {
     return string + tiny.toString();
   }
 
-  explicit operator T &() const noexcept { return value(); }
+  explicit operator const T &() const noexcept { return value(); }
 
   [[nodiscard]] std::string toString() const {
     std::ostringstream ss;
@@ -240,6 +240,11 @@ private:
       curl_slist_free_all(slist_);
     }
 
+    CurlWrapper(const CurlWrapper &) = delete;
+    CurlWrapper &operator=(const CurlWrapper &) = delete;
+    CurlWrapper(CurlWrapper &&) = delete;
+    CurlWrapper &operator=(CurlWrapper &&) = delete;
+
     void appendHeader(const std::string &header) {
       slist_ = curl_slist_append(slist_, header.c_str());
     }
@@ -257,6 +262,11 @@ private:
     }
 
     [[nodiscard]] std::optional<Vault::HttpResponse> execute() const {
+      if (curl_ == nullptr) {
+        errorCallback_("curl_easy_init failed");
+        return std::nullopt;
+      }
+
       std::string buffer;
 
       curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, writeCallback);
@@ -441,14 +451,14 @@ private:
 
 class WrappedSecretAppRoleStrategy : public AuthenticationStrategy {
 public:
-  WrappedSecretAppRoleStrategy(RoleId role_id, const Token &token);
+  WrappedSecretAppRoleStrategy(RoleId role_id, Token token);
 
   std::optional<AuthenticationResponse>
   authenticate(const Client &client) override;
 
 private:
   RoleId roleId_;
-  const Token &token_;
+  Token token_;
 };
 
 class LdapStrategy : public AuthenticationStrategy {
@@ -505,6 +515,7 @@ private:
 };
 
 class Ldap {
+public:
   explicit Ldap(const Client &client) : client_(client) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
@@ -907,6 +918,7 @@ public:
                                            const Url &url);
     static std::optional<std::string> del(const Client &client, const Url &url);
 
+  public:
     class Duo {
     public:
       explicit Duo(const Client &client) : client_(client) {}

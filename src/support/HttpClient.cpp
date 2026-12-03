@@ -132,7 +132,7 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
     }
 
     curlWrapper.setOption(CURLOPT_SSL_VERIFYPEER, 1L);
-    curlWrapper.setOption(CURLOPT_SSL_VERIFYHOST, 1L);
+    curlWrapper.setOption(CURLOPT_SSL_VERIFYHOST, 2L);
   } else {
     curlWrapper.setOption(CURLOPT_SSL_VERIFYPEER, 0L);
     curlWrapper.setOption(CURLOPT_SSL_VERIFYHOST, 0L);

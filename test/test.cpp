@@ -3,6 +3,7 @@
 #include <optional>
 #include <utility>
 #include <sstream>
+#include <vector>
 
 #include "VaultClient.h"
 
@@ -34,27 +35,48 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   get(const Vault::Url &url, const Vault::Token &token,
       const Vault::Namespace &ns) const override {
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   post(const Vault::Url &url, const Vault::Token &token,
        const Vault::Namespace &ns, const std::string &value) const override {
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   del(const Vault::Url &url, const Vault::Token &token,
       const Vault::Namespace &ns) const override {
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   list(const Vault::Url &url, const Vault::Token &token,
        const Vault::Namespace &ns) const override {
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
     return response_;
+  }
+
+  [[nodiscard]] const std::string &lastUrl() const { return lastUrl_; }
+  [[nodiscard]] const std::vector<std::string> &tokens() const {
+    return tokens_;
   }
 
 private:
   std::optional<Vault::HttpResponse> response_;
+  mutable std::string lastUrl_;
+  mutable std::vector<std::string> tokens_;
 };
+
+static Vault::HttpResponse okResponse(const std::string &body) {
+  return Vault::HttpResponse{Vault::HttpResponseStatusCode{200},
+                             Vault::HttpResponseUrl{"http://example.com"},
+                             Vault::HttpResponseBodyString{body}};
+}
 
 class MockVaultClient : public Vault::Client {
 public:
@@ -252,4 +274,130 @@ TEST_CASE("MockVaultClient#mock getHttpClient") {
   auto vaultClient = MockVaultClient(config, strategy, httpClient);
 
   REQUIRE(&(vaultClient.getHttpClient()) == &httpClient);
+}
+
+TEST_CASE("Tiny#explicit conversion to const reference") {
+  const auto path = Vault::Path{"secret"};
+  const auto &value = static_cast<const std::string &>(path);
+
+  REQUIRE(value == "secret");
+  REQUIRE(&value == &path.value());
+}
+
+TEST_CASE("Ldap#is usable from client code") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  auto ldap = Vault::Ldap(vaultClient);
+  auto response = ldap.readConfig();
+
+  REQUIRE(response.has_value());
+  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/auth/ldap/", Vault::Path{"config"}).value());
+}
+
+TEST_CASE("Sys::Mfa#method classes are usable from client code") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  REQUIRE(Vault::Sys::Mfa::Duo(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/duo/", Vault::Path{"m"}).value());
+  REQUIRE(Vault::Sys::Mfa::Okta(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/okta/", Vault::Path{"m"}).value());
+  REQUIRE(Vault::Sys::Mfa::PingId(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/pingid/", Vault::Path{"m"}).value());
+  REQUIRE(Vault::Sys::Mfa::Totp(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/totp/", Vault::Path{"m"}).value());
+}
+
+TEST_CASE("HttpConsumer#authenticate extracts the client token") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  const auto url = Vault::Url{"https://localhost:8200/v1/auth/x/login"};
+  const auto body = []() { return std::string{"{}"}; };
+
+  httpClient.SetResponse(okResponse(R"({"auth":{"client_token":"t0k3n"}})"));
+  auto response = Vault::HttpConsumer::authenticate(vaultClient, url, body);
+  REQUIRE(response.has_value());
+  REQUIRE(response->token.value() == "t0k3n");
+}
+
+TEST_CASE("HttpConsumer#authenticate does not throw on an unexpected body") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  const auto url = Vault::Url{"https://localhost:8200/v1/auth/x/login"};
+  const auto body = []() { return std::string{"{}"}; };
+
+  for (const auto *payload :
+       {"not json", "{}", R"({"auth":null})", R"({"auth":{"client_token":42}})"}) {
+    httpClient.SetResponse(okResponse(payload));
+    std::optional<Vault::AuthenticationResponse> response;
+    REQUIRE_NOTHROW(response = Vault::HttpConsumer::authenticate(vaultClient, url, body));
+    REQUIRE_FALSE(response.has_value());
+  }
+}
+
+TEST_CASE("Transit#decrypt decodes the plaintext") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  auto transit = Vault::Transit(vaultClient);
+
+  httpClient.SetResponse(okResponse(R"({"data":{"plaintext":"aGVsbG8="}})"));
+  auto response = transit.decrypt(Vault::Path{"mykey"}, {});
+  REQUIRE(response.has_value());
+  REQUIRE(response.value() == "hello");
+}
+
+TEST_CASE("Transit#decrypt does not throw on an unexpected body") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  auto transit = Vault::Transit(vaultClient);
+
+  for (const auto *payload : {"not json", "{}", R"({"data":{}})"}) {
+    httpClient.SetResponse(okResponse(payload));
+    std::optional<std::string> response;
+    REQUIRE_NOTHROW(response = transit.decrypt(Vault::Path{"mykey"}, {}));
+    REQUIRE_FALSE(response.has_value());
+  }
+}
+
+TEST_CASE("WrappedSecretAppRoleStrategy#owns its token") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+
+  // Constructed from a temporary: the strategy must not keep a reference to it.
+  auto wrapped = Vault::WrappedSecretAppRoleStrategy(Vault::RoleId{"role"},
+                                                     Vault::Token{"wrapping-token"});
+
+  // One mocked response serves both the unwrap and the AppRole login.
+  httpClient.SetResponse(okResponse(
+      R"({"data":{"secret_id":"s3cr3t"},"auth":{"client_token":"t0k3n"}})"));
+  auto response = wrapped.authenticate(vaultClient);
+  REQUIRE(response.has_value());
+  REQUIRE(response->token.value() == "t0k3n");
+  REQUIRE_FALSE(httpClient.tokens().empty());
+  REQUIRE(httpClient.tokens().front() == "wrapping-token");
+}
+
+TEST_CASE("WrappedSecretAppRoleStrategy#does not throw on an unexpected body") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  auto wrapped = Vault::WrappedSecretAppRoleStrategy(Vault::RoleId{"role"},
+                                                     Vault::Token{"wrapping-token"});
+
+  for (const auto *payload : {"not json", "{}", R"({"data":{"secret_id":7}})"}) {
+    httpClient.SetResponse(okResponse(payload));
+    std::optional<Vault::AuthenticationResponse> response;
+    REQUIRE_NOTHROW(response = wrapped.authenticate(vaultClient));
+    REQUIRE_FALSE(response.has_value());
+  }
 }

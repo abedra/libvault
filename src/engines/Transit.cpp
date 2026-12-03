@@ -1,5 +1,5 @@
 #include "VaultClient.h"
-#include "json.hpp"
+#include "support/CreateJson.h"
 
 std::optional<std::string>
 Vault::Transit::createKey(const Path &path, const Parameters &parameters) {
@@ -48,13 +48,17 @@ Vault::Transit::decrypt(const Path &path, const Parameters &parameters) {
   auto response =
       HttpConsumer::post(client_, getUrl(Path{"decrypt/" + path}), parameters);
 
-  if (response) {
-    auto encoded_text =
-        nlohmann::json::parse(response.value())["data"]["plaintext"];
-    return Base64::decode(encoded_text);
-  } else {
+  if (!response) {
     return std::nullopt;
   }
+
+  auto encoded_text =
+      helpers::extract_string(response.value(), {"data", "plaintext"});
+  if (!encoded_text) {
+    return std::nullopt;
+  }
+
+  return Base64::decode(encoded_text.value());
 }
 
 std::optional<std::string>

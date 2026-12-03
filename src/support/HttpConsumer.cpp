@@ -1,7 +1,7 @@
 #include "VaultClient.h"
 #include "json.hpp"
 #include "support/CreateJson.h"
-#include <iostream>
+#include <utility>
 
 std::optional<std::string> Vault::HttpConsumer::get(const Vault::Client &client,
                                                     const Vault::Url &url) {
@@ -274,11 +274,11 @@ Vault::HttpConsumer::authenticate(const Vault::Client &client,
       url, client.getToken(), client.getNamespace(), jsonProducer());
 
   if (HttpClient::is_success(response)) {
-    auto body = Vault::HttpResponseBodyString{response.value().body};
-    auto token = Vault::Token{
-        nlohmann::json::parse(body.value())["auth"]["client_token"]};
-
-    return AuthenticationResponse{body, token};
+    const auto &body = response.value().body;
+    if (auto token =
+            helpers::extract_string(body.value(), {"auth", "client_token"})) {
+      return AuthenticationResponse{body, Vault::Token{std::move(*token)}};
+    }
   }
 
   if (response) {
@@ -296,11 +296,11 @@ std::optional<Vault::AuthenticationResponse> Vault::HttpConsumer::authenticate(
       client.getHttpClient().post(url, cert, key, client.getNamespace());
 
   if (HttpClient::is_success(response)) {
-    auto body = Vault::HttpResponseBodyString{response.value().body};
-    auto token = Vault::Token{
-        nlohmann::json::parse(body.value())["auth"]["client_token"]};
-
-    return AuthenticationResponse{body, token};
+    const auto &body = response.value().body;
+    if (auto token =
+            helpers::extract_string(body.value(), {"auth", "client_token"})) {
+      return AuthenticationResponse{body, Vault::Token{std::move(*token)}};
+    }
   }
 
   if (response) {
