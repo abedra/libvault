@@ -785,9 +785,16 @@ public:
   public:
     explicit Cors(const Client &client) : client_(client) {}
 
+    std::optional<std::string> read();
+    std::optional<std::string> configure(const Parameters &parameters);
+    std::optional<std::string> del();
+
+    [[deprecated("/sys/config/cors takes no path: use read()")]]
     std::optional<std::string> read(const Path &path);
+    [[deprecated("/sys/config/cors takes no path: use configure(parameters)")]]
     std::optional<std::string> configure(const Path &path,
                                          const Parameters &parameters);
+    [[deprecated("/sys/config/cors takes no path: use del()")]]
     std::optional<std::string> del(const Path &path);
 
   private:
@@ -927,6 +934,8 @@ public:
       std::optional<std::string> configure(const Path &path,
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
+      std::optional<std::string> del(const Path &path);
+      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
       std::optional<std::string> del(const Path &path,
                                      const Parameters &parameters);
 
@@ -943,6 +952,8 @@ public:
       std::optional<std::string> configure(const Path &path,
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
+      std::optional<std::string> del(const Path &path);
+      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
       std::optional<std::string> del(const Path &path,
                                      const Parameters &parameters);
 
@@ -959,6 +970,8 @@ public:
       std::optional<std::string> configure(const Path &path,
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
+      std::optional<std::string> del(const Path &path);
+      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
       std::optional<std::string> del(const Path &path,
                                      const Parameters &parameters);
 
@@ -975,6 +988,8 @@ public:
       std::optional<std::string> configure(const Path &path,
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
+      std::optional<std::string> del(const Path &path);
+      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
       std::optional<std::string> del(const Path &path,
                                      const Parameters &parameters);
       std::optional<std::string> generate(const Path &path);
@@ -1857,6 +1872,8 @@ public:
                                           const Parameters &parameters);
   std::optional<std::string> readByName(const Path &path);
   std::optional<std::string> deleteByName(const Path &path);
+  std::optional<std::string> listByName();
+  [[deprecated("listing by name takes no path: use listByName()")]]
   std::optional<std::string> listByName(const Path &path);
   std::optional<std::string> merge(const Parameters &parameters);
 
@@ -1899,6 +1916,8 @@ public:
                                           const Parameters &parameters);
   std::optional<std::string> readByName(const Path &path);
   std::optional<std::string> deleteByName(const Path &path);
+  std::optional<std::string> listByName();
+  [[deprecated("listing by name takes no path: use listByName()")]]
   std::optional<std::string> listByName(const Path &path);
 
 private:
@@ -1945,6 +1964,10 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> listRoles();
   std::optional<std::string> generateSignedIdToken(const Path &path);
+  std::optional<std::string>
+  introspectSignedIdToken(const Parameters &parameters);
+  [[deprecated("introspection takes no path: use "
+               "introspectSignedIdToken(parameters)")]]
   std::optional<std::string>
   introspectSignedIdToken(const Path &path, const Parameters &parameters);
   std::optional<std::string> readWellKnownConfigurations();

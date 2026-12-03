@@ -61,6 +61,15 @@ public:
     return response_;
   }
 
+  [[nodiscard]] std::optional<Vault::HttpResponse>
+  put(const Vault::Url &url, const Vault::Token &token,
+      [[maybe_unused]] const Vault::Namespace &ns,
+      [[maybe_unused]] const std::string &value) const override {
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
+    return response_;
+  }
+
   [[nodiscard]] const std::string &lastUrl() const { return lastUrl_; }
   [[nodiscard]] const std::vector<std::string> &tokens() const {
     return tokens_;
@@ -457,3 +466,75 @@ TEST_CASE("KeyValue#read with a version keeps the query unencoded") {
   REQUIRE(httpClient.lastUrl() ==
           "https://localhost:8200/v1/secret/data/a%3Fb?version=2");
 }
+
+TEST_CASE("Unused-parameter fixes: new overloads hit the documented URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+
+  REQUIRE(Vault::Identity::Entity(vaultClient).listByName());
+  REQUIRE(httpClient.lastUrl() == url("identity/entity/name"));
+  REQUIRE(Vault::Identity::Group(vaultClient).listByName());
+  REQUIRE(httpClient.lastUrl() == url("identity/group/name"));
+  REQUIRE(Vault::Identity::IdentityTokens(vaultClient)
+              .introspectSignedIdToken({{"token", "t"}}));
+  REQUIRE(httpClient.lastUrl() == url("identity/oidc/introspect"));
+
+  auto cors = Vault::Sys::Cors(vaultClient);
+  REQUIRE(cors.configure({{"allowed_origins", "*"}}));
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+  REQUIRE(cors.read());
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+  REQUIRE(cors.del());
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+
+  REQUIRE(Vault::Sys::Mfa::Duo(vaultClient).del(Vault::Path{"m"}));
+  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/duo/m"));
+  REQUIRE(Vault::Sys::Mfa::Okta(vaultClient).del(Vault::Path{"m"}));
+  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/okta/m"));
+  REQUIRE(Vault::Sys::Mfa::PingId(vaultClient).del(Vault::Path{"m"}));
+  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/pingid/m"));
+  REQUIRE(Vault::Sys::Mfa::Totp(vaultClient).del(Vault::Path{"m"}));
+  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/totp/m"));
+}
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+TEST_CASE("Unused-parameter fixes: deprecated overloads still work") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const auto ignored = Vault::Path{"ignored"};
+
+  REQUIRE(Vault::Identity::Entity(vaultClient).listByName(ignored));
+  REQUIRE(httpClient.lastUrl() == url("identity/entity/name"));
+  REQUIRE(Vault::Identity::Group(vaultClient).listByName(ignored));
+  REQUIRE(httpClient.lastUrl() == url("identity/group/name"));
+  REQUIRE(Vault::Identity::IdentityTokens(vaultClient)
+              .introspectSignedIdToken(ignored, {{"token", "t"}}));
+  REQUIRE(httpClient.lastUrl() == url("identity/oidc/introspect"));
+
+  auto cors = Vault::Sys::Cors(vaultClient);
+  REQUIRE(cors.configure(ignored, {{"allowed_origins", "*"}}));
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+  REQUIRE(cors.read(ignored));
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+  REQUIRE(cors.del(ignored));
+  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
+
+  REQUIRE(Vault::Sys::Mfa::Duo(vaultClient).del(Vault::Path{"m"}, {}));
+  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/duo/m"));
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif

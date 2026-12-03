@@ -46,9 +46,14 @@ Vault::Identity::Group::deleteByName(const Path &path) {
   return HttpConsumer::del(client_, getUrl(Path{"name/" + path}));
 }
 
+std::optional<std::string> Vault::Identity::Group::listByName() {
+  return HttpConsumer::list(client_, getUrl(Path{"name"}));
+}
+
+// Deprecated overload.
 std::optional<std::string>
 Vault::Identity::Group::listByName([[maybe_unused]] const Path &path) {
-  return HttpConsumer::list(client_, getUrl(Path{"name"}));
+  return listByName();
 }
 
 Vault::Url Vault::Identity::Group::getUrl(const Path &path) {

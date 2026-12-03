@@ -10,10 +10,15 @@ Vault::Sys::Mfa::Totp::configure(const Path &path,
   return Vault::Sys::Mfa::configure(client_, getUrl(path), parameters);
 }
 
+std::optional<std::string> Vault::Sys::Mfa::Totp::del(const Path &path) {
+  return Vault::Sys::Mfa::del(client_, getUrl(path));
+}
+
+// Deprecated overload.
 std::optional<std::string>
 Vault::Sys::Mfa::Totp::del(const Path &path,
                            [[maybe_unused]] const Parameters &parameters) {
-  return Vault::Sys::Mfa::del(client_, getUrl(path));
+  return del(path);
 }
 
 std::optional<std::string> Vault::Sys::Mfa::Totp::generate(const Path &path) {

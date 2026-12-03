@@ -58,6 +58,21 @@ history.
   users.
 - Static library and Windows DLL install destinations.
 
+### Deprecated
+
+These methods took arguments that Vault's API has no place for; the requests
+were correct, but the arguments were silently ignored. Each has a replacement
+without the argument, and the old forms will be removed in a future release.
+
+- `Identity::Entity::listByName(path)` and `Identity::Group::listByName(path)`:
+  use `listByName()`.
+- `Identity::IdentityTokens::introspectSignedIdToken(path, parameters)`: use
+  `introspectSignedIdToken(parameters)`.
+- `Sys::Cors::read(path)`, `configure(path, parameters)` and `del(path)`: use
+  `read()`, `configure(parameters)` and `del()`.
+- `Sys::Mfa::Duo`, `Okta`, `PingId` and `Totp` `del(path, parameters)`: use
+  `del(path)`.
+
 ### Changed
 
 - The library builds with `-Wall -Wextra -Wpedantic`.
