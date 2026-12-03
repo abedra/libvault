@@ -1,28 +1,65 @@
 #!/bin/sh
+# Configure the development Vault from docker/docker-compose.yml for the
+# integration tests, and write the credentials they need to .env.
+# Safe to run more than once.
+set -eu
 
-export VAULT_ADDR=http://127.0.0.1:8200
+cd "$(dirname "$0")/.."
+
 TOKEN=vault-plaintext-root-token
 
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault policy write example config/example.hcl
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault auth enable approle
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable -version=1 -path=legacy kv
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable transit
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable totp
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable pki
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable rabbitmq
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault secrets enable database
+vault() {
+  docker compose -f docker/docker-compose.yml exec -T \
+    -e VAULT_TOKEN="$TOKEN" -e VAULT_ADDR=http://127.0.0.1:8200 \
+    vault vault "$@"
+}
 
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault kv put secret/hello foo=bar
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault kv put legacy/hello foo=bar
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault write -f transit/keys/mykey
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault write -f transit/keys/signkey type=ed25519
-docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault write auth/approle/role/client policies="example"
+# Enable a secrets engine or auth method unless its path is already mounted.
+enable() {
+  kind=$1 # secrets or auth
+  path=$2
+  shift 2
+  if ! vault "$kind" list -format=json | grep -q "\"$path/\""; then
+    vault "$kind" enable -path="$path" "$@"
+  fi
+}
 
-ROLE_ID=$(docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault read auth/approle/role/client/role-id | grep role_id | awk '{print $2}' | ansifilter)
-SECRET_ID=$(docker exec -e VAULT_TOKEN=$TOKEN -it docker-vault-1 vault write -f auth/approle/role/client/secret-id | grep -m1 secret_id | awk '{print $2}' | ansifilter)
+printf 'Waiting for Vault'
+tries=0
+until vault status >/dev/null 2>&1; do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 30 ]; then
+    echo ' timed out. Is it running? (cd docker && docker compose up)' >&2
+    exit 1
+  fi
+  printf '.'
+  sleep 1
+done
+echo ' ready.'
 
-rm -f .env
+vault policy write example /config/example.hcl
 
-echo "export VAULT_ROOT_TOKEN=$TOKEN" >> .env
-echo "export APPROLE_ROLE_ID=$ROLE_ID" >> .env
-echo "export APPROLE_SECRET_ID=$SECRET_ID" >> .env
+enable auth approle approle
+enable secrets legacy -version=1 kv
+enable secrets transit transit
+enable secrets totp totp
+enable secrets pki pki
+enable secrets rabbitmq rabbitmq
+enable secrets database database
+
+vault kv put secret/hello foo=bar
+vault kv put legacy/hello foo=bar
+vault write -f transit/keys/mykey
+vault write -f transit/keys/signkey type=ed25519
+vault write auth/approle/role/client policies="example"
+
+ROLE_ID=$(vault read -field=role_id auth/approle/role/client/role-id)
+SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/client/secret-id)
+
+cat > .env <<ENV
+export VAULT_ROOT_TOKEN=$TOKEN
+export APPROLE_ROLE_ID=$ROLE_ID
+export APPROLE_SECRET_ID=$SECRET_ID
+ENV
+
+echo 'Wrote .env. Run: . ./.env'

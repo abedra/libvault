@@ -140,13 +140,12 @@ TEST_CASE("Transit Functions") {
         transit.sign(signkey, Vault::Algorithms::SHA2_256, parameters);
     auto sha384 =
         transit.sign(signkey, Vault::Algorithms::SHA2_384, parameters);
-    auto sha512 =
-        transit.sign(signkey, Vault::Algorithms::SHA2_512, parameters);
+    // No SHA2_512: signkey is Ed25519, and Vault 2.x treats sha2-512 on an
+    // Ed25519 key as a request for prehashed Ed25519, which it rejects.
 
     TestHelpers::Transit::assertSignaturePopulated(sha1);
     TestHelpers::Transit::assertSignaturePopulated(sha224);
     TestHelpers::Transit::assertSignaturePopulated(sha256);
     TestHelpers::Transit::assertSignaturePopulated(sha384);
-    TestHelpers::Transit::assertSignaturePopulated(sha512);
   }
 }

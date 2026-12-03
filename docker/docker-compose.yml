@@ -1,6 +1,7 @@
+# Development services for the integration tests. Not a production setup.
 services:
   postgres:
-    image: postgres
+    image: postgres:18
     ports:
       - "5432:5432"
     environment:
@@ -12,16 +13,16 @@ services:
     volumes:
       - ./create_tables.sql:/docker-entrypoint-initdb.d/create_tables.sql
   rabbitmq:
-    image: "rabbitmq:3-management"
+    image: rabbitmq:4-management
     ports:
       - "5672:5672"
       - "15672:15672"
     volumes:
-      - "rabbitmq_data:/data"
+      - rabbitmq_data:/var/lib/rabbitmq
     networks:
       - integration
   vault:
-    image: hashicorp/vault:latest
+    image: hashicorp/vault:2.2.2
     ports:
       - "8200:8200"
     environment:

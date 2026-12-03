@@ -6,10 +6,9 @@
 TEST_CASE("RabbitMQ") {
   Vault::Client vaultClient = TestHelpers::AppRole::login();
   Vault::RabbitMq rabbitMq(vaultClient);
-  Vault::Parameters configuration(
-      {{"connection_uri", "http://docker-rabbitmq-1:15672"},
-       {"username", "guest"},
-       {"password", "guest"}});
+  Vault::Parameters configuration({{"connection_uri", "http://rabbitmq:15672"},
+                                   {"username", "guest"},
+                                   {"password", "guest"}});
 
   Vault::Parameters role(
       {{"vhosts", R"({"/":{"write": ".*", "read": ".*", "configure": ".*"}})"},

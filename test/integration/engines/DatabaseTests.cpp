@@ -10,9 +10,8 @@ TEST_CASE("PostgreSQL") {
   Vault::Parameters configuration(
       {{"plugin_name", "postgresql-database-plugin"},
        {"allowed_roles", "readonly"},
-       {"connection_url",
-        "postgresql://postgres:postgres@docker-postgres-1:5432/"
-        "vault?sslmode=disable"}});
+       {"connection_url", "postgresql://postgres:postgres@postgres:5432/"
+                          "vault?sslmode=disable"}});
 
   Vault::Parameters role(
       {{"db_name", "postgresql"},

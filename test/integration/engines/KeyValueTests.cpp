@@ -48,6 +48,11 @@ TEST_CASE("KeyValue Functions") {
     }
 
     SECTION("Read previous version") {
+      // Start from an empty version history so version 1 is ours, whatever
+      // script/bootstrap or earlier tests wrote to this path.
+      kv.deleteMetadata(path);
+      KV::setValues(kv, path);
+
       Vault::Parameters data({
           {"foo", "updated"},
           {"baz", "updated"},
