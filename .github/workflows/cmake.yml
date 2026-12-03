@@ -36,7 +36,7 @@ jobs:
         sudo apt-get install -y libcurl4-openssl-dev ${{ matrix.compiler.pkg }}
 
     - name: Configure
-      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 
     - name: Build
       run: cmake --build build --config $BUILD_TYPE --parallel
@@ -44,3 +44,25 @@ jobs:
     - name: Test
       working-directory: build
       run: ctest -C $BUILD_TYPE --output-on-failure
+
+    - name: Install
+      run: cmake --install build --config $BUILD_TYPE --prefix ${{ runner.temp }}/prefix
+
+    - name: Consume with find_package
+      run: |
+        cmake -S test/package -B build-find-package -DCMAKE_PREFIX_PATH=${{ runner.temp }}/prefix
+        cmake --build build-find-package
+        LD_LIBRARY_PATH=${{ runner.temp }}/prefix/lib build-find-package/consumer
+
+    - name: Consume with pkg-config
+      env:
+        PKG_CONFIG_PATH: ${{ runner.temp }}/prefix/lib/pkgconfig
+      run: |
+        $CXX -std=c++17 -DLIBVAULT_INCLUDE_PREFIX test/package/main.cpp -o consumer-pkg-config $(pkg-config --cflags --libs vault)
+        LD_LIBRARY_PATH=${{ runner.temp }}/prefix/lib ./consumer-pkg-config
+
+    - name: Consume with add_subdirectory
+      run: |
+        cmake -S test/package -B build-subdirectory -DLIBVAULT_SOURCE_DIR=$GITHUB_WORKSPACE
+        cmake --build build-subdirectory --parallel
+        build-subdirectory/consumer

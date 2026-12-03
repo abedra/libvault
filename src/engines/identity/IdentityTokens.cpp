@@ -70,7 +70,7 @@ Vault::Identity::IdentityTokens::generateSignedIdToken(const Path &path) {
 
 std::optional<std::string>
 Vault::Identity::IdentityTokens::introspectSignedIdToken(
-    const Path &path, const Parameters &parameters) {
+    [[maybe_unused]] const Path &path, const Parameters &parameters) {
   return HttpConsumer::post(client_, getUrl(Path{"introspect"}), parameters);
 }
 

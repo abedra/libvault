@@ -47,7 +47,7 @@ Vault::Identity::Group::deleteByName(const Path &path) {
 }
 
 std::optional<std::string>
-Vault::Identity::Group::listByName(const Path &path) {
+Vault::Identity::Group::listByName([[maybe_unused]] const Path &path) {
   return HttpConsumer::list(client_, getUrl(Path{"name"}));
 }
 

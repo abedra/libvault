@@ -10,7 +10,7 @@
 class FailedAuth : public Vault::AuthenticationStrategy {
 public:
   std::optional<Vault::AuthenticationResponse>
-  authenticate(const Vault::Client &client) override {
+  authenticate([[maybe_unused]] const Vault::Client &client) override {
     return std::nullopt;
   }
 };
@@ -18,7 +18,7 @@ public:
 class SuccessfulAuth : public Vault::AuthenticationStrategy {
 public:
   std::optional<Vault::AuthenticationResponse>
-  authenticate(const Vault::Client &client) override {
+  authenticate([[maybe_unused]] const Vault::Client &client) override {
     return std::optional<Vault::AuthenticationResponse>(
         {Vault::HttpResponseBodyString{""}, Vault::Token{"success"}});
   }
@@ -34,28 +34,28 @@ public:
 
   [[nodiscard]] std::optional<Vault::HttpResponse>
   get(const Vault::Url &url, const Vault::Token &token,
-      const Vault::Namespace &ns) const override {
+      [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   post(const Vault::Url &url, const Vault::Token &token,
-       const Vault::Namespace &ns, const std::string &value) const override {
+       [[maybe_unused]] const Vault::Namespace &ns, [[maybe_unused]] const std::string &value) const override {
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   del(const Vault::Url &url, const Vault::Token &token,
-      const Vault::Namespace &ns) const override {
+      [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   list(const Vault::Url &url, const Vault::Token &token,
-       const Vault::Namespace &ns) const override {
+       [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;

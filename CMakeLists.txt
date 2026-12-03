@@ -1,8 +1,9 @@
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.21)
 project(
   vault
   VERSION 0.63.0
-  DESCRIPTION "Vault library for C++")
+  DESCRIPTION "Vault library for C++"
+  LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,15 +11,37 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(ENABLE_TEST "Enable tests?" ON)
-option(ENABLE_INTEGRATION_TEST "Enable integration tests?" OFF)
-option(ENABLE_COVERAGE "Enable gcov code coverage" OFF)
-option(LINK_CURL "Link curl library for vault" OFF)
+# Options that only make sense when building libvault itself (tests, install)
+# default to OFF when it is pulled in with add_subdirectory or FetchContent.
+option(LIBVAULT_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(LIBVAULT_BUILD_INTEGRATION_TESTS
+       "Build the integration tests (requires a running Vault)" OFF)
+option(LIBVAULT_ENABLE_COVERAGE "Enable gcov code coverage" OFF)
+option(LIBVAULT_INSTALL "Generate install targets" ${PROJECT_IS_TOP_LEVEL})
 option(BUILD_SHARED_LIBS "Build vault as a shared library" ON)
-option(INSTALL "Run install targets" ON)
+
+# Map the pre-0.64 option names onto the new ones so existing build scripts
+# keep working, with a warning.
+foreach(
+  pair IN
+  ITEMS "ENABLE_TEST:LIBVAULT_BUILD_TESTS"
+        "ENABLE_INTEGRATION_TEST:LIBVAULT_BUILD_INTEGRATION_TESTS"
+        "ENABLE_COVERAGE:LIBVAULT_ENABLE_COVERAGE" "INSTALL:LIBVAULT_INSTALL")
+  string(REPLACE ":" ";" pair "${pair}")
+  list(GET pair 0 old)
+  list(GET pair 1 new)
+  if(DEFINED ${old})
+    message(DEPRECATION "${old} is deprecated, use ${new} instead")
+    set(${new} ${${old}} CACHE BOOL "" FORCE)
+  endif()
+endforeach()
+if(DEFINED LINK_CURL)
+  message(DEPRECATION "LINK_CURL is deprecated and ignored: curl is always linked")
+endif()
 
 include(GNUInstallDirs)
-include_directories("${PROJECT_SOURCE_DIR}/lib")
+
+find_package(CURL REQUIRED)
 
 add_library(
   vault
@@ -106,37 +129,50 @@ add_library(
   src/system/Sys.cpp
   src/auth/Tokens.cpp)
 
+add_library(libvault::vault ALIAS vault)
+
 if(WIN32)
   set_target_properties(vault PROPERTIES RUNTIME_OUTPUT_NAME "VaultClient")
 endif()
 
 target_include_directories(
   vault PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-               $<INSTALL_INTERFACE:include/>)
+               $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_include_directories(vault PRIVATE src)
+target_include_directories(vault SYSTEM PRIVATE lib)
 
+# The public header includes <curl/curl.h>, so curl is a public dependency.
+target_link_libraries(vault PUBLIC CURL::libcurl)
+
+# While libvault is 0.x, a minor release may break the ABI, so the minor
+# version is part of the soname (libvault.so.0.63).
 set_target_properties(
   vault
   PROPERTIES VERSION ${PROJECT_VERSION}
-             SOVERSION 0
+             SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
              PUBLIC_HEADER "include/VaultClient.h")
 
-target_include_directories(vault PRIVATE src)
+if(MSVC)
+  set(LIBVAULT_WARNINGS /W4)
+else()
+  set(LIBVAULT_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+target_compile_options(vault PRIVATE ${LIBVAULT_WARNINGS})
 
-if(LINK_CURL)
-  find_package(CURL CONFIG REQUIRED)
-  target_link_libraries(vault PUBLIC CURL::libcurl)
-endif(LINK_CURL)
-
-if(ENABLE_COVERAGE)
-  target_link_libraries(vault gcov)
-  set(CMAKE_CXX_FLAGS_DEBUG --coverage)
+if(LIBVAULT_ENABLE_COVERAGE)
+  target_compile_options(vault PRIVATE --coverage)
+  target_link_options(vault PUBLIC --coverage)
 endif()
 
-if(INSTALL)
+if(LIBVAULT_INSTALL)
+  include(CMakePackageConfigHelpers)
+
   install(
     TARGETS vault
     EXPORT libvaultTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/libvault)
 
   install(
@@ -144,28 +180,43 @@ if(INSTALL)
     NAMESPACE libvault::
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/libvault)
 
-  include(CMakePackageConfigHelpers)
-
   configure_package_config_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/VaultConfig.cmake.in
     ${CMAKE_CURRENT_BINARY_DIR}/libvaultConfig.cmake
-    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/libvault
-    PATH_VARS CMAKE_INSTALL_LIBDIR)
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/libvault)
 
+  # 0.x releases are not compatible with each other.
   write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/libvaultConfigVersion.cmake
-    COMPATIBILITY SameMajorVersion)
+    COMPATIBILITY SameMinorVersion)
 
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libvaultConfig.cmake"
                 "${CMAKE_CURRENT_BINARY_DIR}/libvaultConfigVersion.cmake"
           DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/libvault")
 
+  # Make vault.pc relocatable: derive its paths from its own location, so it
+  # stays correct when installed with `cmake --install --prefix`.
+  set(LIBVAULT_PC_PREFIX "\${pcfiledir}")
+  if(NOT IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+    file(RELATIVE_PATH LIBVAULT_PC_RELATIVE_PREFIX
+         "/root/${CMAKE_INSTALL_LIBDIR}/pkgconfig" "/root")
+    string(REGEX REPLACE "/$" "" LIBVAULT_PC_RELATIVE_PREFIX
+                         "${LIBVAULT_PC_RELATIVE_PREFIX}")
+    string(APPEND LIBVAULT_PC_PREFIX "/${LIBVAULT_PC_RELATIVE_PREFIX}")
+  endif()
+  foreach(dir LIBDIR INCLUDEDIR)
+    if(IS_ABSOLUTE "${CMAKE_INSTALL_${dir}}")
+      set(LIBVAULT_PC_${dir} "${CMAKE_INSTALL_${dir}}")
+    else()
+      set(LIBVAULT_PC_${dir} "\${prefix}/${CMAKE_INSTALL_${dir}}")
+    endif()
+  endforeach()
   configure_file(vault.pc.in vault.pc @ONLY)
-  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.pc"
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/vault.pc"
           DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
-endif(INSTALL)
+endif()
 
-if(ENABLE_TEST)
+if(LIBVAULT_BUILD_TESTS)
   include(FetchContent)
   FetchContent_Declare(
     Catch2
@@ -174,22 +225,19 @@ if(ENABLE_TEST)
     GIT_TAG v2.13.6)
   FetchContent_MakeAvailable(Catch2)
   list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/contrib)
-  enable_testing()
-
-  add_executable(libvault_test test/test.cpp)
-
-  target_include_directories(libvault_test PRIVATE include)
-
-  target_link_libraries(libvault_test vault)
-  target_link_libraries(libvault_test curl)
-  target_link_libraries(libvault_test Catch2::Catch2)
 
   include(CTest)
   include(Catch)
 
+  add_executable(libvault_test test/test.cpp)
+  target_link_libraries(libvault_test PRIVATE vault Catch2::Catch2)
+  # No -Wpedantic here: Catch2 v2 macros use __COUNTER__, which Clang 22+
+  # reports as an extension.
+  target_compile_options(libvault_test
+                         PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/W4,-Wall -Wextra>)
   catch_discover_tests(libvault_test)
 
-  if(ENABLE_INTEGRATION_TEST)
+  if(LIBVAULT_BUILD_INTEGRATION_TESTS)
     add_executable(
       libvault_integration_test
       test/integration/TestHelpers.h
@@ -205,13 +253,9 @@ if(ENABLE_TEST)
       test/integration/engines/RabbitMqTests.cpp
       test/integration/engines/DatabaseTests.cpp
       test/integration/TokensTests.cpp)
-
-    target_include_directories(libvault_integration_test PRIVATE include)
-
-    target_link_libraries(libvault_integration_test vault)
-    target_link_libraries(libvault_integration_test curl)
-    target_link_libraries(libvault_integration_test Catch2::Catch2)
-
+    target_include_directories(libvault_integration_test SYSTEM PRIVATE lib)
+    target_link_libraries(libvault_integration_test PRIVATE vault
+                                                            Catch2::Catch2)
     catch_discover_tests(libvault_integration_test)
   endif()
-endif(ENABLE_TEST)
+endif()

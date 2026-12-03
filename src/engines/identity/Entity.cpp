@@ -52,7 +52,7 @@ Vault::Identity::Entity::deleteByName(const Path &path) {
 }
 
 std::optional<std::string>
-Vault::Identity::Entity::listByName(const Path &path) {
+Vault::Identity::Entity::listByName([[maybe_unused]] const Path &path) {
   return HttpConsumer::list(client_, getUrl(Path{"name"}));
 }
 

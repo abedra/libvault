@@ -202,12 +202,40 @@ make
 
 The following custom options can be provided to CMake to control your build:
 
-* `ENABLE_TEST [ON|OFF]` - `[Default ON]` Standard unit tests (Requires the
-Catch2 testing library)
-* `ENABLE_INTEGRATION_TEST [ON|OFF]` - `[Default OFF]` Enable integration tests
-(Requires configured, running Vault)
-* `ENABLE_COVERAGE [ON|OFF]` - `[Default OFF]` Enable gcov code coverage
-* `LINK_CURL [ON|OFF]` - `[Default OFF]` Link curl library when compiling
+* `LIBVAULT_BUILD_TESTS [ON|OFF]` - Build the unit tests. Defaults to `ON` when
+  libvault is the top-level project and `OFF` when it is added with
+  `add_subdirectory` or `FetchContent`.
+* `LIBVAULT_BUILD_INTEGRATION_TESTS [ON|OFF]` - `[Default OFF]` Build the
+  integration tests (requires a configured, running Vault)
+* `LIBVAULT_ENABLE_COVERAGE [ON|OFF]` - `[Default OFF]` Enable gcov code coverage
+* `LIBVAULT_INSTALL [ON|OFF]` - Generate install targets. Defaults to `ON` when
+  libvault is the top-level project and `OFF` otherwise.
+* `BUILD_SHARED_LIBS [ON|OFF]` - `[Default ON]` Build a shared library
+
+libcurl is required and is always linked. The older option names
+(`ENABLE_TEST`, `ENABLE_INTEGRATION_TEST`, `ENABLE_COVERAGE`, `INSTALL`) still
+work but are deprecated, and `LINK_CURL` is ignored.
+
+### Using libvault
+
+After installing, use it from CMake:
+
+```cmake
+find_package(libvault REQUIRED)
+target_link_libraries(your_target PRIVATE libvault::vault)
+```
+
+or with pkg-config:
+
+```sh
+c++ -std=c++17 main.cpp $(pkg-config --cflags --libs vault)
+```
+
+Either way, include the header as `#include <libvault/VaultClient.h>`.
+
+libvault can also be built as part of your project with `add_subdirectory` or
+`FetchContent`, linking the same `libvault::vault` target. In that case the
+header is included as `#include <VaultClient.h>`.
 
 ## Local Development
 
