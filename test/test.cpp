@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <optional>
-#include <utility>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 #include "VaultClient.h"
@@ -40,7 +40,8 @@ public:
   }
   [[nodiscard]] std::optional<Vault::HttpResponse>
   post(const Vault::Url &url, const Vault::Token &token,
-       [[maybe_unused]] const Vault::Namespace &ns, [[maybe_unused]] const std::string &value) const override {
+       [[maybe_unused]] const Vault::Namespace &ns,
+       [[maybe_unused]] const std::string &value) const override {
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -173,14 +174,19 @@ TEST_CASE("Tiny#base operators check") {
   }
   {
     std::stringstream outStream;
-    outStream << "http://" << Vault::Host{"example.com"} << ":" << std::to_string(6000ul);
+    outStream << "http://" << Vault::Host{"example.com"} << ":"
+              << std::to_string(6000ul);
 
     REQUIRE(outStream.str() == "http://example.com:6000");
   }
   {
-    REQUIRE(Vault::Url{Vault::Host{"example.com"} + Vault::Port{":6000"}}.value() == "example.com:6000");
-    REQUIRE(Vault::Url{            "example.com"  + Vault::Port{":6000"}}.value() == "example.com:6000");
-    REQUIRE(Vault::Url{Vault::Host{"example.com"} +             ":6000" }.value() == "example.com:6000");
+    REQUIRE(
+        Vault::Url{Vault::Host{"example.com"} + Vault::Port{":6000"}}.value() ==
+        "example.com:6000");
+    REQUIRE(Vault::Url{"example.com" + Vault::Port{":6000"}}.value() ==
+            "example.com:6000");
+    REQUIRE(Vault::Url{Vault::Host{"example.com"} + ":6000"}.value() ==
+            "example.com:6000");
   }
 }
 
@@ -293,7 +299,8 @@ TEST_CASE("Ldap#is usable from client code") {
   auto response = ldap.readConfig();
 
   REQUIRE(response.has_value());
-  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/auth/ldap/", Vault::Path{"config"}).value());
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/auth/ldap/", Vault::Path{"config"}).value());
 }
 
 TEST_CASE("Sys::Mfa#method classes are usable from client code") {
@@ -303,13 +310,24 @@ TEST_CASE("Sys::Mfa#method classes are usable from client code") {
   httpClient.SetResponse(okResponse("{}"));
 
   REQUIRE(Vault::Sys::Mfa::Duo(vaultClient).read(Vault::Path{"m"}).has_value());
-  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/duo/", Vault::Path{"m"}).value());
-  REQUIRE(Vault::Sys::Mfa::Okta(vaultClient).read(Vault::Path{"m"}).has_value());
-  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/okta/", Vault::Path{"m"}).value());
-  REQUIRE(Vault::Sys::Mfa::PingId(vaultClient).read(Vault::Path{"m"}).has_value());
-  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/pingid/", Vault::Path{"m"}).value());
-  REQUIRE(Vault::Sys::Mfa::Totp(vaultClient).read(Vault::Path{"m"}).has_value());
-  REQUIRE(httpClient.lastUrl() == vaultClient.getUrl("/v1/sys/mfa/method/totp/", Vault::Path{"m"}).value());
+  REQUIRE(
+      httpClient.lastUrl() ==
+      vaultClient.getUrl("/v1/sys/mfa/method/duo/", Vault::Path{"m"}).value());
+  REQUIRE(
+      Vault::Sys::Mfa::Okta(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(
+      httpClient.lastUrl() ==
+      vaultClient.getUrl("/v1/sys/mfa/method/okta/", Vault::Path{"m"}).value());
+  REQUIRE(
+      Vault::Sys::Mfa::PingId(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/sys/mfa/method/pingid/", Vault::Path{"m"})
+              .value());
+  REQUIRE(
+      Vault::Sys::Mfa::Totp(vaultClient).read(Vault::Path{"m"}).has_value());
+  REQUIRE(
+      httpClient.lastUrl() ==
+      vaultClient.getUrl("/v1/sys/mfa/method/totp/", Vault::Path{"m"}).value());
 }
 
 TEST_CASE("HttpConsumer#authenticate extracts the client token") {
@@ -332,11 +350,12 @@ TEST_CASE("HttpConsumer#authenticate does not throw on an unexpected body") {
   const auto url = Vault::Url{"https://localhost:8200/v1/auth/x/login"};
   const auto body = []() { return std::string{"{}"}; };
 
-  for (const auto *payload :
-       {"not json", "{}", R"({"auth":null})", R"({"auth":{"client_token":42}})"}) {
+  for (const auto *payload : {"not json", "{}", R"({"auth":null})",
+                              R"({"auth":{"client_token":42}})"}) {
     httpClient.SetResponse(okResponse(payload));
     std::optional<Vault::AuthenticationResponse> response;
-    REQUIRE_NOTHROW(response = Vault::HttpConsumer::authenticate(vaultClient, url, body));
+    REQUIRE_NOTHROW(
+        response = Vault::HttpConsumer::authenticate(vaultClient, url, body));
     REQUIRE_FALSE(response.has_value());
   }
 }
@@ -373,8 +392,8 @@ TEST_CASE("WrappedSecretAppRoleStrategy#owns its token") {
   auto vaultClient = MockVaultClient(config, strategy, httpClient);
 
   // Constructed from a temporary: the strategy must not keep a reference to it.
-  auto wrapped = Vault::WrappedSecretAppRoleStrategy(Vault::RoleId{"role"},
-                                                     Vault::Token{"wrapping-token"});
+  auto wrapped = Vault::WrappedSecretAppRoleStrategy(
+      Vault::RoleId{"role"}, Vault::Token{"wrapping-token"});
 
   // One mocked response serves both the unwrap and the AppRole login.
   httpClient.SetResponse(okResponse(
@@ -390,10 +409,11 @@ TEST_CASE("WrappedSecretAppRoleStrategy#does not throw on an unexpected body") {
   auto strategy = SuccessfulAuth();
   auto httpClient = MockHttpClient(config);
   auto vaultClient = MockVaultClient(config, strategy, httpClient);
-  auto wrapped = Vault::WrappedSecretAppRoleStrategy(Vault::RoleId{"role"},
-                                                     Vault::Token{"wrapping-token"});
+  auto wrapped = Vault::WrappedSecretAppRoleStrategy(
+      Vault::RoleId{"role"}, Vault::Token{"wrapping-token"});
 
-  for (const auto *payload : {"not json", "{}", R"({"data":{"secret_id":7}})"}) {
+  for (const auto *payload :
+       {"not json", "{}", R"({"data":{"secret_id":7}})"}) {
     httpClient.SetResponse(okResponse(payload));
     std::optional<Vault::AuthenticationResponse> response;
     REQUIRE_NOTHROW(response = wrapped.authenticate(vaultClient));

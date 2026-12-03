@@ -5,26 +5,19 @@
 #include <utility>
 
 Vault::KeyValue::KeyValue(const Vault::Client &client)
-    : client_(client)
-    , version_(KeyValue::Version::v2)
-    , mount_("secret") {}
+    : client_(client), version_(KeyValue::Version::v2), mount_("secret") {}
 
 Vault::KeyValue::KeyValue(const Vault::Client &client, Vault::SecretMount mount)
-    : client_(client)
-    , version_(KeyValue::Version::v2)
-    , mount_(std::move(mount)) {}
+    : client_(client), version_(KeyValue::Version::v2),
+      mount_(std::move(mount)) {}
 
 Vault::KeyValue::KeyValue(const Vault::Client &client,
                           KeyValue::Version version)
-    : client_(client)
-    , version_(version)
-    , mount_("secret") {}
+    : client_(client), version_(version), mount_("secret") {}
 
 Vault::KeyValue::KeyValue(const Vault::Client &client, Vault::SecretMount mount,
                           KeyValue::Version version)
-    : client_(client)
-    , version_(version)
-    , mount_(std::move(mount)) {}
+    : client_(client), version_(version), mount_(std::move(mount)) {}
 
 Vault::Url Vault::KeyValue::getUrl(const Vault::Path &path) {
   return version_ == KeyValue::Version::v1

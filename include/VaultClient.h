@@ -27,7 +27,7 @@ template <typename Name, typename T> struct Tiny {
   friend std::string operator+(const Tiny &tiny, const Tiny &other) {
     return tiny.value() + other.value();
   }
-  template<typename U>
+  template <typename U>
   friend std::string operator+(const Tiny &tiny, const Tiny<U, T> &other) {
     return tiny.value() + other.value();
   }
@@ -493,18 +493,14 @@ private:
 class JwtStrategy : public AuthenticationStrategy {
 public:
   JwtStrategy(RoleId role, Jwt jwt)
-    : role_(std::move(role))
-    , jwt_(std::move(jwt))
-    , mount_(Path{"jwt"})
-  {}
+      : role_(std::move(role)), jwt_(std::move(jwt)), mount_(Path{"jwt"}) {}
 
   JwtStrategy(RoleId role, Jwt jwt, Path mount)
-    : role_(std::move(role))
-    , jwt_(std::move(jwt))
-    , mount_(std::move(mount))
-  {}
+      : role_(std::move(role)), jwt_(std::move(jwt)), mount_(std::move(mount)) {
+  }
 
-  std::optional<AuthenticationResponse> authenticate(const Client &client) override;
+  std::optional<AuthenticationResponse>
+  authenticate(const Client &client) override;
 
 private:
   Url getUrl(const Client &client, const Path &path);
@@ -2011,8 +2007,10 @@ private:
 
 class JwtOidc {
 public:
-  explicit JwtOidc(const Client &client) : client_(client), mount_(Path{"jwt"}) {}
-  JwtOidc(const Client &client, Path path) : client_(client), mount_(std::move(path)) {}
+  explicit JwtOidc(const Client &client)
+      : client_(client), mount_(Path{"jwt"}) {}
+  JwtOidc(const Client &client, Path path)
+      : client_(client), mount_(std::move(path)) {}
 
   std::optional<std::string> configure(const Parameters &parameters) const;
   [[nodiscard]] std::optional<std::string> readConfig() const;

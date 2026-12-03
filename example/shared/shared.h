@@ -135,7 +135,7 @@ enableJwtAuthentication(const Vault::Sys::Auth &authAdmin) {
 }
 
 inline std::optional<std::string>
-enableJwtAuthentication(const Vault::Sys::Auth &authAdmin, 
+enableJwtAuthentication(const Vault::Sys::Auth &authAdmin,
                         const Vault::Path &path) {
   return authAdmin.enable(path, Vault::Parameters{{"type", "jwt"}});
 }
@@ -146,7 +146,7 @@ disableJwtAuthentication(const Vault::Sys::Auth &authAdmin) {
 }
 
 inline std::optional<std::string>
-disableJwtAuthentication(const Vault::Sys::Auth &authAdmin, 
+disableJwtAuthentication(const Vault::Sys::Auth &authAdmin,
                          const Vault::Path &path) {
   return authAdmin.disable(path);
 }

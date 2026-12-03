@@ -11,7 +11,8 @@ Vault::Sys::Mfa::Okta::configure(const Path &path,
 }
 
 std::optional<std::string>
-Vault::Sys::Mfa::Okta::del(const Path &path, [[maybe_unused]] const Parameters &parameters) {
+Vault::Sys::Mfa::Okta::del(const Path &path,
+                           [[maybe_unused]] const Parameters &parameters) {
   return Vault::Sys::Mfa::del(client_, getUrl(path));
 }
 
