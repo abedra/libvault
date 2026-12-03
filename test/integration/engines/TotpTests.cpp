@@ -2,6 +2,8 @@
 
 #include "../TestHelpers.h"
 #include "VaultClient.h"
+#include <random>
+#include <string>
 
 TEST_CASE("Totp") {
   Vault::Client vaultClient = TestHelpers::AppRole::login();
@@ -42,24 +44,28 @@ TEST_CASE("Totp") {
   }
 
   SECTION("generate/validate") {
-    auto generate = totp.generate(path);
+    // Vault rejects a code it has already accepted for the same key within
+    // the period, so validate against a key used only by this run. Running
+    // the suite twice inside 30 seconds would otherwise fail here.
+    std::random_device random;
+    Vault::Path fresh{"validate-" + std::to_string(random()) + "-" +
+                      std::to_string(random())};
+    REQUIRE(totp.create(fresh, Vault::Parameters({{"generate", "true"},
+                                                  {"issuer", "libvault"},
+                                                  {"account_name", "test"}})));
 
-    if (generate) {
-      auto code = nlohmann::json::parse(generate.value())["data"]["code"];
-      REQUIRE(!code.empty());
+    auto generate = totp.generate(fresh);
+    REQUIRE(generate);
+    auto code = nlohmann::json::parse(generate.value())["data"]["code"];
+    REQUIRE(!code.empty());
 
-      auto validate =
-          totp.validate(path, Vault::Parameters({{"code", std::string(code)}}));
+    auto validate =
+        totp.validate(fresh, Vault::Parameters({{"code", std::string(code)}}));
+    totp.del(fresh);
 
-      if (validate) {
-        auto valid = nlohmann::json::parse(validate.value())["data"]["valid"];
-        REQUIRE(valid);
-      } else {
-        REQUIRE(false);
-      }
-    } else {
-      REQUIRE(false);
-    }
+    REQUIRE(validate);
+    auto valid = nlohmann::json::parse(validate.value())["data"]["valid"];
+    REQUIRE(valid);
   }
 
   SECTION("del") {
