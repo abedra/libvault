@@ -239,27 +239,39 @@ header is included as `#include <VaultClient.h>`.
 
 ## Local Development
 
-This project uses a standard C++ development with CMake environment.
-Additionally, a running and configured instance of Vault is required to run the
-integration tests. This project contains scripts that will download Vault,
-configure it, and run it. You are of course welcome to use your own Vault
-instance, but you will need to use the configuration from the `script` folder
-for the tests to pass.
+This project uses a standard C++ development with CMake environment. Code is
+formatted with `clang-format` using the checked-in `.clang-format`, and CI
+checks it. To keep the formatting commit out of `git blame`:
+
+```shell script
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+The integration tests need a running, configured instance of Vault, plus the
+Postgres and RabbitMQ services the tests use.
 
 ### Vault Setup
 
 **Note: this requires docker**
 
-Use the provided scripts to setup and run your Vault environment:
+Start the services and configure Vault:
 
 ```shell script
-cd docker && docker compose up --build
-# In another terminal
+cd docker && docker compose up
+# In another terminal, from the project root
 script/bootstrap
 ```
 
-This will ensure you have a working instance of Vault that will work with the
-integration tests. Note that this setup does not demonstrate a production
-worthy configuration and should only be used for reference or inside of this
-project. For you production Vault setup please consult the Hashicorp Vault best
-practices.
+`script/bootstrap` configures Vault and writes the credentials the tests need
+to `.env`. Then build and run the integration tests:
+
+```shell script
+. ./.env
+cmake -S . -B build -DLIBVAULT_BUILD_INTEGRATION_TESTS=ON
+cmake --build build
+cd build && ctest
+```
+
+This setup does not demonstrate a production worthy configuration and should
+only be used for reference or inside of this project. For your production
+Vault setup please consult the HashiCorp Vault best practices.

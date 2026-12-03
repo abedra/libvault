@@ -1,0 +1,59 @@
+# Changelog
+
+Notable changes to libvault. Earlier releases are described by their
+[GitHub releases](https://github.com/abedra/libvault/releases) and the git
+history.
+
+## [Unreleased]
+
+### Breaking
+
+- The soname now includes the minor version (`libvault.so.0.<minor>` rather
+  than `libvault.so.0`), because 0.x minor releases may break the ABI. Programs
+  built against an earlier release must be rebuilt. The CMake package likewise
+  only matches the same minor version.
+- CMake 3.21 or newer is required.
+- `WrappedSecretAppRoleStrategy` now stores its token by value. Existing code
+  still compiles but must be rebuilt.
+- Build options are renamed: `ENABLE_TEST` → `LIBVAULT_BUILD_TESTS`,
+  `ENABLE_INTEGRATION_TEST` → `LIBVAULT_BUILD_INTEGRATION_TESTS`,
+  `ENABLE_COVERAGE` → `LIBVAULT_ENABLE_COVERAGE`, `INSTALL` →
+  `LIBVAULT_INSTALL`. The old names still work with a deprecation warning.
+  `LINK_CURL` is ignored: curl is always linked.
+- When libvault is added with `add_subdirectory` or `FetchContent`, its tests
+  and install rules are now off by default.
+
+### Fixed
+
+- `Ldap` could not be used: its constructor and methods were private.
+- `Sys::Mfa::Duo`, `Okta`, `PingId` and `Totp` could not be used: they were
+  declared in a private section.
+- `Tiny`'s explicit conversion operator did not compile when used.
+- Authentication, `Transit::decrypt` and `WrappedSecretAppRoleStrategy` threw
+  JSON exceptions on an unexpected response body, which could make
+  constructing a `Client` throw. They now return `std::nullopt`.
+- `WrappedSecretAppRoleStrategy` kept a reference to its token, which dangled
+  when it was constructed from a temporary.
+- `CURLOPT_SSL_VERIFYHOST` is set to 2 instead of 1.
+- `libvault.so` did not link libcurl unless `LINK_CURL` was set.
+- The installed CMake package did not find its curl dependency, and
+  `vault.pc` pointed at the configure-time prefix instead of the install
+  location.
+
+### Added
+
+- `libvault::vault` alias target for `add_subdirectory` and `FetchContent`
+  users.
+- Static library and Windows DLL install destinations.
+
+### Changed
+
+- The library builds with `-Wall -Wextra -Wpedantic`.
+- Tests use Catch2 v3.
+- CI runs on Ubuntu 26.04 with GCC 13–16 and Clang 19–22, treats warnings as
+  errors, checks formatting, and builds a consumer against the installed
+  library with `find_package`, pkg-config and `add_subdirectory`.
+- The development Vault, Postgres and RabbitMQ images are pinned, and
+  `script/bootstrap` no longer needs a TTY or `ansifilter`.
+
+[Unreleased]: https://github.com/abedra/libvault/compare/0.63.0...HEAD
