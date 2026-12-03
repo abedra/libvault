@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/UrlEncode.h"
 #include <utility>
 
 Vault::Client::Client(Vault::Config &config,
@@ -36,5 +37,5 @@ Vault::Client::Client(const Vault::Client &other, Vault::Token token)
 Vault::Url Vault::Client::getUrl(const std::string &base,
                                  const Vault::Path &path) const {
   return Vault::Url{(tls_ ? "https://" : "http://") + host_ + ":" + port_ +
-                    base + path};
+                    helpers::encode_path(base + path)};
 }

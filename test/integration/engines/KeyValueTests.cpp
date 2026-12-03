@@ -117,3 +117,36 @@ TEST_CASE("KeyValue Functions") {
     }
   }
 }
+
+TEST_CASE("KeyValue paths") {
+  Vault::Client vaultClient = TestHelpers::AppRole::login();
+  Vault::KeyValue kv(vaultClient);
+
+  SECTION("Characters that need percent-encoding round trip") {
+    Vault::Path path{"enc?oded#path with spaces/caf\xC3\xA9"};
+    Vault::Path parent{"enc?oded#path with spaces"};
+    kv.deleteMetadata(path);
+
+    REQUIRE(kv.create(path, {{"key", "value"}}));
+
+    auto response = kv.read(path);
+    REQUIRE(response);
+    auto data = nlohmann::json::parse(response.value())["data"]["data"];
+    REQUIRE(data["key"] == "value");
+
+    // The secret is stored under exactly this name, not a truncated one.
+    auto listing = kv.list(parent);
+    REQUIRE(listing);
+    std::vector<std::string> keys =
+        nlohmann::json::parse(listing.value())["data"]["keys"];
+    REQUIRE(keys == std::vector<std::string>{"caf\xC3\xA9"});
+
+    kv.deleteMetadata(path);
+  }
+
+  SECTION("Dot segments cannot escape the mount") {
+    // Resolved client-side this would request /v1/sys/health, which answers
+    // any client. Sent as-is, Vault redirects it and the request fails.
+    REQUIRE_FALSE(kv.read(Vault::Path{"../../sys/health"}));
+  }
+}

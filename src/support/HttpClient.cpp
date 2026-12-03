@@ -146,6 +146,11 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
   curlWrapper.setOption(CURLOPT_LOW_SPEED_LIMIT,
                         config_.getLowSpeedLimit().value());
   curlWrapper.setOption(CURLOPT_URL, url.value().c_str());
+  // Send the path exactly as built: don't resolve ".." segments client-side,
+  // which would let a path escape its mount. Vault redirects such paths, and
+  // redirects are not followed.
+  curlWrapper.setOption(CURLOPT_PATH_AS_IS, 1L);
+  curlWrapper.setOption(CURLOPT_FOLLOWLOCATION, 0L);
 
   if (config_.getDebug()) {
     curlWrapper.setOption(CURLOPT_VERBOSE, 1L);

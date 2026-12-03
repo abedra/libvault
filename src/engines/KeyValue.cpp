@@ -42,7 +42,9 @@ std::optional<std::string> Vault::KeyValue::read(const Vault::Path &path) {
 std::optional<std::string>
 Vault::KeyValue::read(const Vault::Path &path,
                       const Vault::SecretVersion &secretVersion) {
-  return read(Vault::Path{path + "?version=" + secretVersion});
+  // Append the query after getUrl, which percent-encodes the path.
+  return Vault::HttpConsumer::get(
+      client_, Vault::Url{getUrl(path) + "?version=" + secretVersion});
 }
 
 std::optional<std::string>

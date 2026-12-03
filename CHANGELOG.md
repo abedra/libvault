@@ -22,6 +22,9 @@ history.
   `LINK_CURL` is ignored: curl is always linked.
 - When libvault is added with `add_subdirectory` or `FetchContent`, its tests
   and install rules are now off by default.
+- Paths are now percent-encoded (see Fixed). A `Path` that was already
+  percent-encoded by the caller is now encoded a second time: pass the raw
+  path instead.
 
 ### Fixed
 
@@ -34,6 +37,12 @@ history.
   constructing a `Client` throw. They now return `std::nullopt`.
 - `WrappedSecretAppRoleStrategy` kept a reference to its token, which dangled
   when it was constructed from a temporary.
+- Request paths were not percent-encoded, so a secret or other path containing
+  `?`, `#`, a space or similar was truncated or misrouted. Paths are now
+  encoded, keeping `/` between segments.
+- `..` segments in a path were resolved by curl before sending, so a path
+  such as `../../sys/...` could escape its mount. Paths are now sent as built,
+  and Vault rejects such requests.
 - `CURLOPT_SSL_VERIFYHOST` is set to 2 instead of 1.
 - `libvault.so` did not link libcurl unless `LINK_CURL` was set.
 - The installed CMake package did not find its curl dependency, and

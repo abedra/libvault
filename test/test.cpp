@@ -191,46 +191,46 @@ TEST_CASE("Tiny#base operators check") {
 }
 
 TEST_CASE("VaultConfig#make default") {
-  config = Vault::ConfigBuilder().build();
+  auto built = Vault::ConfigBuilder().build();
 
-  REQUIRE(config.getHost().value() == "localhost");
-  REQUIRE(config.getPort().value() == "8200");
-  REQUIRE(config.getTls() == true);
-  REQUIRE(config.getDebug() == false);
-  REQUIRE(config.getConnectTimeout().value() == 10);
-  REQUIRE(config.getRequestTimeout().value() == 10);
-  REQUIRE(config.getLowSpeedTimeout().value() == 10);
-  REQUIRE(config.getLowSpeedLimit().value() == 60);
-  REQUIRE(config.getNamespace().value().empty());
-  REQUIRE(config.getCaBundle() == std::filesystem::path{});
+  REQUIRE(built.getHost().value() == "localhost");
+  REQUIRE(built.getPort().value() == "8200");
+  REQUIRE(built.getTls() == true);
+  REQUIRE(built.getDebug() == false);
+  REQUIRE(built.getConnectTimeout().value() == 10);
+  REQUIRE(built.getRequestTimeout().value() == 10);
+  REQUIRE(built.getLowSpeedTimeout().value() == 10);
+  REQUIRE(built.getLowSpeedLimit().value() == 60);
+  REQUIRE(built.getNamespace().value().empty());
+  REQUIRE(built.getCaBundle() == std::filesystem::path{});
 }
 
 TEST_CASE("VaultConfig#make options set") {
-  config = Vault::ConfigBuilder()
-               .withHost(Vault::Host{"example.com"})
-               .withPort(Vault::Port{"8100"})
-               .withTlsVerification(false)
-               .withTlsEnabled(false)
-               .withDebug(true)
-               .withConnectTimeout(Vault::Timeout{5})
-               .withRequestTimeout(Vault::Timeout{5})
-               .withLowSpeedTimeout(Vault::Timeout{5})
-               .withLowSpeedLimit(Vault::Threshold{5})
-               .withNamespace(Vault::Namespace{"namespace"})
-               .withCaBundle(std::filesystem::path{"cacert"})
-               .build();
+  auto built = Vault::ConfigBuilder()
+                   .withHost(Vault::Host{"example.com"})
+                   .withPort(Vault::Port{"8100"})
+                   .withTlsVerification(false)
+                   .withTlsEnabled(false)
+                   .withDebug(true)
+                   .withConnectTimeout(Vault::Timeout{5})
+                   .withRequestTimeout(Vault::Timeout{5})
+                   .withLowSpeedTimeout(Vault::Timeout{5})
+                   .withLowSpeedLimit(Vault::Threshold{5})
+                   .withNamespace(Vault::Namespace{"namespace"})
+                   .withCaBundle(std::filesystem::path{"cacert"})
+                   .build();
 
-  REQUIRE(config.getHost().value() == "example.com");
-  REQUIRE(config.getPort().value() == "8100");
-  REQUIRE(config.getTls() == false);
-  REQUIRE(config.getDebug() == true);
-  REQUIRE(config.getVerify() == false);
-  REQUIRE(config.getConnectTimeout().value() == 5);
-  REQUIRE(config.getRequestTimeout().value() == 5);
-  REQUIRE(config.getLowSpeedTimeout().value() == 5);
-  REQUIRE(config.getLowSpeedLimit().value() == 5);
-  REQUIRE(config.getNamespace().value() == "namespace");
-  REQUIRE(config.getCaBundle() == std::filesystem::path{"cacert"});
+  REQUIRE(built.getHost().value() == "example.com");
+  REQUIRE(built.getPort().value() == "8100");
+  REQUIRE(built.getTls() == false);
+  REQUIRE(built.getDebug() == true);
+  REQUIRE(built.getVerify() == false);
+  REQUIRE(built.getConnectTimeout().value() == 5);
+  REQUIRE(built.getRequestTimeout().value() == 5);
+  REQUIRE(built.getLowSpeedTimeout().value() == 5);
+  REQUIRE(built.getLowSpeedLimit().value() == 5);
+  REQUIRE(built.getNamespace().value() == "namespace");
+  REQUIRE(built.getCaBundle() == std::filesystem::path{"cacert"});
 }
 
 TEST_CASE("MockHttpClient#return mocked response") {
@@ -419,4 +419,41 @@ TEST_CASE("WrappedSecretAppRoleStrategy#does not throw on an unexpected body") {
     REQUIRE_NOTHROW(response = wrapped.authenticate(vaultClient));
     REQUIRE_FALSE(response.has_value());
   }
+}
+
+TEST_CASE("VaultClient#getUrl percent-encodes the path") {
+  auto strategy = SuccessfulAuth();
+  auto vaultClient = Vault::Client(config, strategy);
+  const auto prefix = std::string{"https://localhost:8200/v1/secret/data/"};
+
+  auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/secret/data/", Vault::Path{path}).value();
+  };
+
+  // Characters that would otherwise end the path or change its meaning.
+  REQUIRE(url("a?b") == prefix + "a%3Fb");
+  REQUIRE(url("a#b") == prefix + "a%23b");
+  REQUIRE(url("a b") == prefix + "a%20b");
+  REQUIRE(url("100%") == prefix + "100%25");
+  REQUIRE(url("caf\xC3\xA9") == prefix + "caf%C3%A9");
+  REQUIRE(url("\"<>\\^`{|}") == prefix + "%22%3C%3E%5C%5E%60%7B%7C%7D");
+
+  // Characters allowed in a path are kept, including '/' between segments.
+  REQUIRE(url("app/config/db") == prefix + "app/config/db");
+  REQUIRE(url("Az09-._~!$&'()*+,;=:@") == prefix + "Az09-._~!$&'()*+,;=:@");
+
+  // Dot segments are left for Vault to reject (see HttpClient).
+  REQUIRE(url("../../sys/health") == prefix + "../../sys/health");
+}
+
+TEST_CASE("KeyValue#read with a version keeps the query unencoded") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  auto kv = Vault::KeyValue(vaultClient);
+  REQUIRE(kv.read(Vault::Path{"a?b"}, Vault::SecretVersion{2}).has_value());
+  REQUIRE(httpClient.lastUrl() ==
+          "https://localhost:8200/v1/secret/data/a%3Fb?version=2");
 }
