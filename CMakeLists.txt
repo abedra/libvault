@@ -222,19 +222,16 @@ if(LIBVAULT_BUILD_TESTS)
     Catch2
     GIT_SHALLOW TRUE
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG v2.13.6)
+    GIT_TAG v3.16.1)
   FetchContent_MakeAvailable(Catch2)
-  list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/contrib)
+  list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
   include(CTest)
   include(Catch)
 
   add_executable(libvault_test test/test.cpp)
-  target_link_libraries(libvault_test PRIVATE vault Catch2::Catch2)
-  # No -Wpedantic here: Catch2 v2 macros use __COUNTER__, which Clang 22+
-  # reports as an extension.
-  target_compile_options(libvault_test
-                         PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/W4,-Wall -Wextra>)
+  target_link_libraries(libvault_test PRIVATE vault Catch2::Catch2WithMain)
+  target_compile_options(libvault_test PRIVATE ${LIBVAULT_WARNINGS})
   catch_discover_tests(libvault_test)
 
   if(LIBVAULT_BUILD_INTEGRATION_TESTS)
@@ -254,8 +251,8 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/engines/DatabaseTests.cpp
       test/integration/TokensTests.cpp)
     target_include_directories(libvault_integration_test SYSTEM PRIVATE lib)
-    target_link_libraries(libvault_integration_test PRIVATE vault
-                                                            Catch2::Catch2)
+    target_link_libraries(libvault_integration_test
+                          PRIVATE vault Catch2::Catch2WithMain)
     catch_discover_tests(libvault_integration_test)
   endif()
 endif()
