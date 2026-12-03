@@ -1,7 +1,7 @@
 # Development services for the integration tests. Not a production setup.
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     ports:
       - "5432:5432"
     environment:
