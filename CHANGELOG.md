@@ -75,6 +75,9 @@ without the argument, and the old forms will be removed in a future release.
 
 ### Changed
 
+- The examples are built with CMake (`-DLIBVAULT_BUILD_EXAMPLES=ON`) instead
+  of per-directory Makefiles that linked against an IDE build directory, and
+  CI builds them.
 - The library builds with `-Wall -Wextra -Wpedantic`.
 - Tests use Catch2 v3.
 - CI runs on Ubuntu 26.04 with GCC 13–16 and Clang 19–22, treats warnings as

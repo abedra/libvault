@@ -272,6 +272,30 @@ cmake --build build
 cd build && ctest
 ```
 
+### Examples
+
+The programs in [example](example) are built with
+`-DLIBVAULT_BUILD_EXAMPLES=ON`. They expect the Vault setup above and
+`VAULT_ROOT_TOKEN` from `.env`:
+
+```shell script
+. ./.env
+cmake -S . -B build -DLIBVAULT_BUILD_EXAMPLES=ON
+cmake --build build
+build/example/key_value
+```
+
+The `jwt` example needs OpenSSL and reads `public.pem` and `private.pem` from
+the current directory. Create them with:
+
+```shell script
+openssl genrsa -out private.pem 2048
+openssl rsa -pubout -in private.pem -out public.pem
+```
+
+The `postgres` example needs libpqxx. Examples whose dependencies are missing
+are skipped.
+
 This setup does not demonstrate a production worthy configuration and should
 only be used for reference or inside of this project. For your production
 Vault setup please consult the HashiCorp Vault best practices.

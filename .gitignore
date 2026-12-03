@@ -12,6 +12,5 @@ operator.txt
 .env
 venv
 *.gch
-example/**/example
 .cache
 compile_commands.json

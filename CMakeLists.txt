@@ -18,6 +18,7 @@ option(LIBVAULT_BUILD_INTEGRATION_TESTS
        "Build the integration tests (requires a running Vault)" OFF)
 option(LIBVAULT_ENABLE_COVERAGE "Enable gcov code coverage" OFF)
 option(LIBVAULT_INSTALL "Generate install targets" ${PROJECT_IS_TOP_LEVEL})
+option(LIBVAULT_BUILD_EXAMPLES "Build the example programs" OFF)
 option(BUILD_SHARED_LIBS "Build vault as a shared library" ON)
 
 # Map the pre-0.64 option names onto the new ones so existing build scripts
@@ -214,6 +215,10 @@ if(LIBVAULT_INSTALL)
   configure_file(vault.pc.in vault.pc @ONLY)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/vault.pc"
           DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+endif()
+
+if(LIBVAULT_BUILD_EXAMPLES)
+  add_subdirectory(example)
 endif()
 
 if(LIBVAULT_BUILD_TESTS)

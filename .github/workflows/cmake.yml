@@ -86,6 +86,35 @@ jobs:
         cmake --build build-subdirectory --parallel
         build-subdirectory/consumer
 
+  examples:
+    # Built with Ubuntu's default compiler, which the distro's libpqxx and
+    # OpenSSL packages are built with.
+    name: examples
+    runs-on: ubuntu-26.04
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y g++ pkg-config libcurl4-openssl-dev libssl-dev libpqxx-dev
+
+    - name: Configure
+      run: >
+        cmake -S . -B build -DLIBVAULT_BUILD_TESTS=OFF
+        -DLIBVAULT_BUILD_EXAMPLES=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+    - name: Build
+      run: cmake --build build --parallel
+
+    - name: Check every example was built
+      run: |
+        expected=$(git ls-files 'example/*example.cpp' | wc -l)
+        built=$(find build/example -maxdepth 1 -type f -executable | wc -l)
+        echo "built $built of $expected examples"
+        test "$built" -eq "$expected"
+
   windows-cross:
     # Compile-only check with MinGW. Windows is LLP64: long is 32 bits, so
     # type mismatches with curl's long-based API only show up here.
