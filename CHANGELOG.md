@@ -44,6 +44,9 @@ history.
   such as `../../sys/...` could escape its mount. Paths are now sent as built,
   and Vault rejects such requests.
 - `CURLOPT_SSL_VERIFYHOST` is set to 2 instead of 1.
+- Timeouts and the low-speed limit were passed to curl as `int64_t` where it
+  reads a `long`, and the response code was read the same way, which goes
+  wrong where `long` is 32 bits (Windows). Both now use `long`.
 - `libvault.so` did not link libcurl unless `LINK_CURL` was set.
 - The installed CMake package did not find its curl dependency, and
   `vault.pc` pointed at the configure-time prefix instead of the install
@@ -64,7 +67,8 @@ history.
   library with `find_package`, pkg-config and `add_subdirectory`. It also runs
   the unit tests under AddressSanitizer and UndefinedBehaviorSanitizer, and
   runs the integration tests, built with the same sanitizers, against the
-  docker-compose services.
+  docker-compose services. A MinGW cross-compile checks that the library builds for
+  Windows.
 - The development Vault, Postgres and RabbitMQ images are pinned and have
   healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.

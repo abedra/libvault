@@ -258,6 +258,11 @@ private:
     }
 
     template <class A> void setOption(const CURLoption option, A value) {
+      // curl_easy_setopt is variadic and reads integer options as long. Any
+      // other integer type is read wrongly where it differs in size from long
+      // (for example int64_t on Windows, where long is 32 bits).
+      static_assert(std::is_same_v<A, long> || std::is_pointer_v<A>,
+                    "curl options take a long or a pointer");
       curl_easy_setopt(curl_, option, value);
     }
 
@@ -279,7 +284,7 @@ private:
         return std::nullopt;
       }
 
-      int64_t responseCode = 0;
+      long responseCode = 0; // CURLINFO_RESPONSE_CODE writes a long
       char *url = nullptr;
       curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &responseCode);
       curl_easy_getinfo(curl_, CURLINFO_EFFECTIVE_URL, &url);

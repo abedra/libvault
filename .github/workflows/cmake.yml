@@ -86,6 +86,31 @@ jobs:
         cmake --build build-subdirectory --parallel
         build-subdirectory/consumer
 
+  windows-cross:
+    # Compile-only check with MinGW. Windows is LLP64: long is 32 bits, so
+    # type mismatches with curl's long-based API only show up here.
+    name: windows cross-compile
+    runs-on: ubuntu-26.04
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y g++-mingw-w64-x86-64-posix libcurl4-openssl-dev
+
+    - name: Compile library sources for Windows
+      run: |
+        inc="$RUNNER_TEMP/curl-include"
+        mkdir -p "$inc"
+        cp -r "$(dirname "$(dpkg -L libcurl4-openssl-dev | grep '/curl/curl.h$')")" "$inc/"
+        for f in $(git ls-files 'src/*.cpp'); do
+          x86_64-w64-mingw32-g++-posix -std=c++17 -fsyntax-only \
+            -Wall -Wextra -Wpedantic -Werror \
+            -Iinclude -Isrc -isystem lib -isystem "$inc" "$f"
+        done
+
   sanitizers:
     name: sanitizers (${{ matrix.compiler.cxx }})
     runs-on: ubuntu-26.04

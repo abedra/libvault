@@ -1,6 +1,19 @@
 #include "VaultClient.h"
+#include <algorithm>
+#include <cstdint>
 #include <curl/curl.h>
+#include <limits>
 #include <utility>
+
+namespace {
+// curl reads integer options as long, which is 32 bits on Windows. Convert
+// explicitly, saturating values that do not fit.
+long toCurlLong(int64_t value) {
+  return static_cast<long>(
+      std::clamp<int64_t>(value, std::numeric_limits<long>::min(),
+                          std::numeric_limits<long>::max()));
+}
+} // namespace
 
 Vault::HttpClient::HttpClient(Vault::Config config)
     : config_(std::move(config)),
@@ -139,12 +152,13 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
   }
 
   curlWrapper.setOption(CURLOPT_CONNECTTIMEOUT,
-                        config_.getConnectTimeout().value());
-  curlWrapper.setOption(CURLOPT_TIMEOUT, config_.getRequestTimeout().value());
+                        toCurlLong(config_.getConnectTimeout().value()));
+  curlWrapper.setOption(CURLOPT_TIMEOUT,
+                        toCurlLong(config_.getRequestTimeout().value()));
   curlWrapper.setOption(CURLOPT_LOW_SPEED_TIME,
-                        config_.getLowSpeedTimeout().value());
+                        toCurlLong(config_.getLowSpeedTimeout().value()));
   curlWrapper.setOption(CURLOPT_LOW_SPEED_LIMIT,
-                        config_.getLowSpeedLimit().value());
+                        toCurlLong(config_.getLowSpeedLimit().value()));
   curlWrapper.setOption(CURLOPT_URL, url.value().c_str());
   // Send the path exactly as built: don't resolve ".." segments client-side,
   // which would let a path escape its mount. Vault redirects such paths, and
