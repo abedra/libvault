@@ -6,6 +6,8 @@ history.
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-03
+
 ### Breaking
 
 - On Windows, a program that links the static library must define
@@ -118,4 +120,5 @@ without the argument, and the old forms will be removed in a future release.
   healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.
 
-[Unreleased]: https://github.com/abedra/libvault/compare/0.63.0...HEAD
+[Unreleased]: https://github.com/abedra/libvault/compare/0.64.0...HEAD
+[0.64.0]: https://github.com/abedra/libvault/compare/0.63.0...0.64.0
