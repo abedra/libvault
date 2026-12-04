@@ -136,7 +136,7 @@ jobs:
         cp -r "$(dirname "$(dpkg -L libcurl4-openssl-dev | grep '/curl/curl.h$')")" "$inc/"
         for f in $(git ls-files 'src/*.cpp'); do
           x86_64-w64-mingw32-g++-posix -std=c++17 -fsyntax-only \
-            -Wall -Wextra -Wpedantic -Werror \
+            -Wall -Wextra -Wpedantic -Werror -DLIBVAULT_BUILDING \
             -Iinclude -Isrc -isystem lib -isystem "$inc" "$f"
         done
 
@@ -144,8 +144,13 @@ jobs:
     # Builds with MSVC and runs the unit tests: ConanCenter and other Windows
     # users build with MSVC, whose headers differ from MinGW's (windows.h's
     # min and max macros, for one).
-    name: windows msvc
+    name: windows msvc (${{ matrix.library }})
     runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [shared, static]
 
     steps:
     - uses: actions/checkout@v7
@@ -157,6 +162,7 @@ jobs:
       run: >
         cmake -S . -B build
         "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        -DBUILD_SHARED_LIBS=${{ matrix.library == 'shared' && 'ON' || 'OFF' }}
 
     - name: Build
       run: cmake --build build --config Release --parallel

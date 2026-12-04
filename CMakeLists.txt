@@ -145,6 +145,16 @@ target_include_directories(
 target_include_directories(vault PRIVATE src)
 target_include_directories(vault SYSTEM PRIVATE lib)
 
+# On Windows the header marks classes dllexport while building the DLL and
+# dllimport for its users; a static library needs neither, and says so to
+# its users too.
+target_compile_definitions(vault PRIVATE LIBVAULT_BUILDING)
+get_target_property(LIBVAULT_TYPE vault TYPE)
+if(LIBVAULT_TYPE STREQUAL "STATIC_LIBRARY")
+  target_compile_definitions(vault PUBLIC LIBVAULT_STATIC)
+  set(LIBVAULT_PC_CFLAGS " -DLIBVAULT_STATIC")
+endif()
+
 # The public header includes <curl/curl.h>, so curl is a public dependency.
 target_link_libraries(vault PUBLIC CURL::libcurl)
 

@@ -8,6 +8,10 @@ history.
 
 ### Breaking
 
+- On Windows, a program that links the static library must define
+  `LIBVAULT_STATIC`. CMake's `libvault::vault` target, the pkg-config file
+  and the Conan package pass it automatically; set it yourself only when
+  linking by hand.
 - The soname now includes the minor version (`libvault.so.0.<minor>` rather
   than `libvault.so.0`), because 0.x minor releases may break the ABI. Programs
   built against an earlier release must be rebuilt. The CMake package likewise
@@ -28,6 +32,11 @@ history.
 
 ### Fixed
 
+- With libvault built as a DLL on Windows, objects of its polymorphic
+  classes constructed in the user's program (for example a `TokenStrategy`
+  or `AppRoleStrategy`, or a copied strategy) crashed on their first
+  virtual call, because the classes were not imported with
+  `__declspec(dllimport)`. They are now. Static builds were not affected.
 - `Ldap` could not be used: its constructor and methods were private.
 - `Sys::Mfa::Duo`, `Okta`, `PingId` and `Totp` could not be used: they were
   declared in a private section.

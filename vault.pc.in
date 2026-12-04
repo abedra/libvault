@@ -8,4 +8,4 @@ Version: @PROJECT_VERSION@
 
 Requires: libcurl
 Libs: -L${libdir} -lvault
-Cflags: -I${includedir}
+Cflags: -I${includedir}@LIBVAULT_PC_CFLAGS@

@@ -14,6 +14,27 @@
 #include <variant>
 #include <vector>
 
+// On Windows, a program using libvault as a DLL must import its polymorphic
+// classes with __declspec(dllimport): otherwise constructors compiled into
+// the program (inline or implicit ones) set the vtable pointer to the
+// import stub instead of the vtable, and virtual calls crash. Static builds
+// define LIBVAULT_STATIC; CMake, pkg-config and Conan pass it to consumers.
+#if defined(_WIN32) && !defined(LIBVAULT_STATIC)
+#ifdef LIBVAULT_BUILDING
+#define LIBVAULT_API __declspec(dllexport)
+#else
+#define LIBVAULT_API __declspec(dllimport)
+#endif
+#else
+#define LIBVAULT_API
+#endif
+
+#ifdef _MSC_VER
+// Exported classes have standard library members, which are not exported.
+#pragma warning(push)
+#pragma warning(disable : 4251 4275)
+#endif
+
 namespace Vault {
 template <typename Name, typename T> struct Tiny {
   Tiny() noexcept(std::is_nothrow_constructible_v<T>) = default;
@@ -192,7 +213,7 @@ private:
   std::string tlsKeyExchangeGroups_;
 };
 
-class HttpClient {
+class LIBVAULT_API HttpClient {
 public:
   explicit HttpClient(Config config);
 
@@ -349,7 +370,7 @@ private:
   Config config_;
 };
 
-class AuthenticationStrategy {
+class LIBVAULT_API AuthenticationStrategy {
 public:
   virtual ~AuthenticationStrategy() = default;
   virtual std::optional<AuthenticationResponse>
@@ -366,7 +387,7 @@ public:
 //
 // Pass a named strategy and the Client refers to it instead: the strategy
 // must then outlive the Client and every copy of it.
-class Client {
+class LIBVAULT_API Client {
   // Selects the owning constructors: an rvalue of a concrete strategy type.
   // Lvalues keep selecting the reference constructors, as before.
   template <class Strategy>
@@ -529,7 +550,7 @@ public:
                const Certificate &key);
 };
 
-class TokenStrategy : public AuthenticationStrategy {
+class LIBVAULT_API TokenStrategy : public AuthenticationStrategy {
 public:
   explicit TokenStrategy(Token token) : token_(std::move(token)) {}
 
@@ -542,7 +563,7 @@ private:
   Vault::Token token_;
 };
 
-class AppRoleStrategy : public AuthenticationStrategy {
+class LIBVAULT_API AppRoleStrategy : public AuthenticationStrategy {
 public:
   explicit AppRoleStrategy(RoleId roleId, SecretId secretId)
       : roleId_(std::move(roleId)), secretId_(std::move(secretId)),
@@ -562,7 +583,8 @@ private:
   Path mount_;
 };
 
-class WrappedSecretAppRoleStrategy : public AuthenticationStrategy {
+class LIBVAULT_API WrappedSecretAppRoleStrategy
+    : public AuthenticationStrategy {
 public:
   WrappedSecretAppRoleStrategy(RoleId role_id, Token token);
 
@@ -574,7 +596,7 @@ private:
   Token token_;
 };
 
-class LdapStrategy : public AuthenticationStrategy {
+class LIBVAULT_API LdapStrategy : public AuthenticationStrategy {
 public:
   LdapStrategy(std::string username, std::string password);
 
@@ -588,7 +610,7 @@ private:
   std::string password_;
 };
 
-class TlsStrategy : public AuthenticationStrategy {
+class LIBVAULT_API TlsStrategy : public AuthenticationStrategy {
 public:
   explicit TlsStrategy(Certificate cert, Certificate key)
       : cert_(std::move(cert)), key_(std::move(key)) {}
@@ -603,7 +625,7 @@ private:
   Certificate key_;
 };
 
-class JwtStrategy : public AuthenticationStrategy {
+class LIBVAULT_API JwtStrategy : public AuthenticationStrategy {
 public:
   JwtStrategy(RoleId role, Jwt jwt)
       : role_(std::move(role)), jwt_(std::move(jwt)), mount_(Path{"jwt"}) {}
@@ -2363,3 +2385,7 @@ private:
   const Client &client_;
 };
 } // namespace Vault
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif

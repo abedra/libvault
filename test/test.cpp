@@ -663,3 +663,23 @@ TEST_CASE("Client#owning constructors also take error callbacks") {
   REQUIRE(client.getToken().value() == "token-1");
   REQUIRE(callsOf(client) == 1);
 }
+
+// The library's own strategies are constructed here, outside the library.
+// On Windows with libvault as a DLL, that used to leave them with a broken
+// vtable pointer, so the first virtual call crashed.
+TEST_CASE("Client#works with the library's own strategies") {
+  Vault::TokenStrategy borrowed{Vault::Token{"borrowed"}};
+  auto borrowing = Vault::Client{config, borrowed};
+  REQUIRE(borrowing.getToken().value() == "borrowed");
+
+  auto owning =
+      Vault::Client{config, Vault::TokenStrategy{Vault::Token{"owned"}}};
+  REQUIRE(owning.getToken().value() == "owned");
+  auto again = owning.getAuthenticationStrategy().authenticate(owning);
+  REQUIRE(again);
+  REQUIRE(again->token.value() == "owned");
+
+  auto copy = owning;
+  REQUIRE(copy.getAuthenticationStrategy().authenticate(copy)->token.value() ==
+          "owned");
+}
