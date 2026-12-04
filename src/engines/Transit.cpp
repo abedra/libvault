@@ -143,3 +143,13 @@ std::optional<std::string> Vault::Transit::readCacheConfiguration() {
 Vault::Url Vault::Transit::getUrl(const Path &path) {
   return client_.getUrl("/v1/transit/", path);
 }
+
+std::optional<std::string> Vault::Transit::sign(const Path &key,
+                                                const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"sign/" + key}), parameters);
+}
+
+std::optional<std::string>
+Vault::Transit::verify(const Path &key, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"verify/" + key}), parameters);
+}

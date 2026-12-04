@@ -16,6 +16,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(LIBVAULT_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(LIBVAULT_BUILD_INTEGRATION_TESTS
        "Build the integration tests (requires a running Vault)" OFF)
+option(
+  LIBVAULT_BUILD_ENTERPRISE_TESTS
+  "Build the integration tests that need Vault Enterprise (and a license)" OFF)
 option(LIBVAULT_ENABLE_COVERAGE "Enable gcov code coverage" OFF)
 option(LIBVAULT_INSTALL "Generate install targets" ${PROJECT_IS_TOP_LEVEL})
 option(LIBVAULT_BUILD_EXAMPLES "Build the example programs" OFF)
@@ -259,5 +262,16 @@ if(LIBVAULT_BUILD_TESTS)
     target_link_libraries(libvault_integration_test
                           PRIVATE vault Catch2::Catch2WithMain)
     catch_discover_tests(libvault_integration_test)
+  endif()
+
+  if(LIBVAULT_BUILD_ENTERPRISE_TESTS)
+    add_executable(
+      libvault_enterprise_test
+      test/integration/TestHelpers.h
+      test/integration/enterprise/TransitPostQuantumTests.cpp)
+    target_include_directories(libvault_enterprise_test SYSTEM PRIVATE lib)
+    target_link_libraries(libvault_enterprise_test PRIVATE vault
+                                                           Catch2::Catch2WithMain)
+    catch_discover_tests(libvault_enterprise_test)
   endif()
 endif()

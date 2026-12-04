@@ -54,6 +54,17 @@ history.
 
 ### Added
 
+- `ConfigBuilder::withTlsKeyExchangeGroups` restricts the TLS key exchange.
+  With `Vault::TlsKeyExchangeGroups::POST_QUANTUM`, requests fail unless the
+  connection uses the hybrid post-quantum `X25519MLKEM768` key exchange,
+  instead of quietly falling back to a classical one.
+- `Transit::sign(key, parameters)` and `Transit::verify(key, parameters)`, which
+  leave the hash algorithm out of the path, for keys that choose their own:
+  Ed25519, and ML-DSA, SLH-DSA and hybrid keys (Vault Enterprise).
+- Integration tests for ML-DSA certificates in PKI, and opt-in tests for
+  post-quantum Transit signing against Vault Enterprise
+  (`LIBVAULT_BUILD_ENTERPRISE_TESTS`, and a `--profile enterprise` service in
+  the dev stack).
 - `Client` can keep its own copy of its authentication strategy. Pass a
   temporary or `std::move` a strategy, e.g.
   `Vault::Client{config, Vault::AppRoleStrategy{roleId, secretId}}`, and the

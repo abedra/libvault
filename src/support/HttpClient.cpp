@@ -151,6 +151,11 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
     curlWrapper.setOption(CURLOPT_SSL_VERIFYHOST, 0L);
   }
 
+  if (!config_.getTlsKeyExchangeGroups().empty()) {
+    curlWrapper.setOption(CURLOPT_SSL_EC_CURVES,
+                          config_.getTlsKeyExchangeGroups().c_str());
+  }
+
   curlWrapper.setOption(CURLOPT_CONNECTTIMEOUT,
                         toCurlLong(config_.getConnectTimeout().value()));
   curlWrapper.setOption(CURLOPT_TIMEOUT,

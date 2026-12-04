@@ -224,3 +224,53 @@ jobs:
     - name: Stop services
       if: always()
       run: docker compose -f docker/docker-compose.yml down -v
+
+  # Opt-in: needs a Vault Enterprise license. Runs only when the repository
+  # variable LIBVAULT_ENTERPRISE_TESTS is "true" and the VAULT_LICENSE secret
+  # holds a license.
+  enterprise:
+    name: enterprise tests
+    if: vars.LIBVAULT_ENTERPRISE_TESTS == 'true'
+    runs-on: ubuntu-26.04
+
+    env:
+      CC: gcc-16
+      CXX: g++-16
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libcurl4-openssl-dev g++-16
+
+    - name: Start Vault Enterprise
+      env:
+        VAULT_LICENSE: ${{ secrets.VAULT_LICENSE }}
+      run: >
+        docker compose -f docker/docker-compose.yml --profile enterprise
+        up -d --wait --wait-timeout 180 vault-enterprise
+
+    - name: Configure
+      run: >
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        -DLIBVAULT_BUILD_ENTERPRISE_TESTS=ON
+        -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        "-DCMAKE_CXX_FLAGS=$SANITIZE"
+        "-DCMAKE_EXE_LINKER_FLAGS=$SANITIZE"
+        "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
+
+    - name: Build
+      run: cmake --build build --parallel --target libvault_enterprise_test
+
+    - name: Test
+      run: cd build && ctest --output-on-failure -R '^Enterprise:'
+
+    - name: Service logs
+      if: failure()
+      run: docker compose -f docker/docker-compose.yml --profile enterprise logs vault-enterprise
+
+    - name: Stop services
+      if: always()
+      run: docker compose -f docker/docker-compose.yml --profile enterprise down -v

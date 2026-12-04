@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include <utility>
 
 Vault::ConfigBuilder &Vault::ConfigBuilder::withTlsEnabled(bool flag) {
   config_.tls_ = flag;
@@ -57,6 +58,12 @@ Vault::ConfigBuilder::withLowSpeedLimit(Vault::Threshold threshold) {
 Vault::ConfigBuilder &
 Vault::ConfigBuilder::withCaBundle(const std::filesystem::path &caBundle) {
   config_.caBundle_ = caBundle;
+  return *this;
+}
+
+Vault::ConfigBuilder &
+Vault::ConfigBuilder::withTlsKeyExchangeGroups(std::string groups) {
+  config_.tlsKeyExchangeGroups_ = std::move(groups);
   return *this;
 }
 

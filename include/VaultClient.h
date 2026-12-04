@@ -167,13 +167,16 @@ public:
   [[nodiscard]] Port getPort() const { return port_; }
   [[nodiscard]] Namespace getNamespace() const { return ns_; }
   [[nodiscard]] std::filesystem::path getCaBundle() const { return caBundle_; }
+  [[nodiscard]] std::string getTlsKeyExchangeGroups() const {
+    return tlsKeyExchangeGroups_;
+  }
 
 private:
   Config()
       : tls_(true), debug_(false), verify_(true), connectTimeout_(Timeout{10}),
         requestTimeout_(Timeout{10}), lowSpeedTimeout_(Timeout{10}),
         lowSpeedLimit_(Threshold{60}), host_(Host{"localhost"}),
-        port_(Port{"8200"}), ns_(""), caBundle_() {}
+        port_(Port{"8200"}), ns_(""), caBundle_(), tlsKeyExchangeGroups_() {}
 
   bool tls_;
   bool debug_;
@@ -186,6 +189,7 @@ private:
   Port port_;
   Namespace ns_;
   std::filesystem::path caBundle_;
+  std::string tlsKeyExchangeGroups_;
 };
 
 class HttpClient {
@@ -312,6 +316,12 @@ private:
   };
 };
 
+namespace TlsKeyExchangeGroups {
+// X25519 combined with ML-KEM-768, which Vault offers by default. Needs a
+// TLS library that implements it, such as OpenSSL 3.5 or later.
+inline const std::string POST_QUANTUM = "X25519MLKEM768";
+} // namespace TlsKeyExchangeGroups
+
 class ConfigBuilder {
 public:
   explicit operator Config &&() { return std::move(config_); }
@@ -327,6 +337,12 @@ public:
   ConfigBuilder &withRequestTimeout(Timeout timeout);
   ConfigBuilder &withLowSpeedTimeout(Timeout timeout);
   ConfigBuilder &withLowSpeedLimit(Threshold threshold);
+  // Restricts the TLS key exchange to these groups, in order of preference,
+  // separated by colons. With TlsKeyExchangeGroups::POST_QUANTUM, connecting
+  // fails unless both sides negotiate a post-quantum hybrid key exchange,
+  // instead of quietly falling back to a classical one. Leave unset to use
+  // the TLS library's defaults.
+  ConfigBuilder &withTlsKeyExchangeGroups(std::string groups);
   Config &build();
 
 private:
@@ -712,6 +728,13 @@ public:
                                   const Parameters &Parameters);
   std::optional<std::string> verify(const Path &key, const Algorithm &algorithm,
                                     const Parameters &Parameters);
+  // Sign and verify without a hash algorithm in the path, for keys that
+  // choose their own: ed25519, and the post-quantum ml-dsa, slh-dsa and
+  // hybrid keys (Vault Enterprise).
+  std::optional<std::string> sign(const Path &key,
+                                  const Parameters &parameters);
+  std::optional<std::string> verify(const Path &key,
+                                    const Parameters &parameters);
   std::optional<std::string> backup(const Path &path);
   std::optional<std::string> restore(const Path &path,
                                      const Parameters &parameters);

@@ -212,22 +212,25 @@ TEST_CASE("VaultConfig#make default") {
   REQUIRE(built.getLowSpeedLimit().value() == 60);
   REQUIRE(built.getNamespace().value().empty());
   REQUIRE(built.getCaBundle() == std::filesystem::path{});
+  REQUIRE(built.getTlsKeyExchangeGroups().empty());
 }
 
 TEST_CASE("VaultConfig#make options set") {
-  auto built = Vault::ConfigBuilder()
-                   .withHost(Vault::Host{"example.com"})
-                   .withPort(Vault::Port{"8100"})
-                   .withTlsVerification(false)
-                   .withTlsEnabled(false)
-                   .withDebug(true)
-                   .withConnectTimeout(Vault::Timeout{5})
-                   .withRequestTimeout(Vault::Timeout{5})
-                   .withLowSpeedTimeout(Vault::Timeout{5})
-                   .withLowSpeedLimit(Vault::Threshold{5})
-                   .withNamespace(Vault::Namespace{"namespace"})
-                   .withCaBundle(std::filesystem::path{"cacert"})
-                   .build();
+  auto built =
+      Vault::ConfigBuilder()
+          .withHost(Vault::Host{"example.com"})
+          .withPort(Vault::Port{"8100"})
+          .withTlsVerification(false)
+          .withTlsEnabled(false)
+          .withDebug(true)
+          .withConnectTimeout(Vault::Timeout{5})
+          .withRequestTimeout(Vault::Timeout{5})
+          .withLowSpeedTimeout(Vault::Timeout{5})
+          .withLowSpeedLimit(Vault::Threshold{5})
+          .withNamespace(Vault::Namespace{"namespace"})
+          .withCaBundle(std::filesystem::path{"cacert"})
+          .withTlsKeyExchangeGroups(Vault::TlsKeyExchangeGroups::POST_QUANTUM)
+          .build();
 
   REQUIRE(built.getHost().value() == "example.com");
   REQUIRE(built.getPort().value() == "8100");
@@ -240,6 +243,7 @@ TEST_CASE("VaultConfig#make options set") {
   REQUIRE(built.getLowSpeedLimit().value() == 5);
   REQUIRE(built.getNamespace().value() == "namespace");
   REQUIRE(built.getCaBundle() == std::filesystem::path{"cacert"});
+  REQUIRE(built.getTlsKeyExchangeGroups() == "X25519MLKEM768");
 }
 
 TEST_CASE("MockHttpClient#return mocked response") {
@@ -379,6 +383,28 @@ TEST_CASE("Transit#decrypt decodes the plaintext") {
   auto response = transit.decrypt(Vault::Path{"mykey"}, {});
   REQUIRE(response.has_value());
   REQUIRE(response.value() == "hello");
+}
+
+TEST_CASE("Transit#sign and verify without a hash algorithm") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  auto transit = Vault::Transit(vaultClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  REQUIRE(transit.sign(Vault::Path{"pq"}, {{"input", "aGk="}}).has_value());
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/transit/", Vault::Path{"sign/pq"}).value());
+
+  REQUIRE(transit.verify(Vault::Path{"pq"}, {{"input", "aGk="}}).has_value());
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/transit/", Vault::Path{"verify/pq"}).value());
+
+  // The existing overloads still put the algorithm in the path.
+  transit.sign(Vault::Path{"pq"}, Vault::Algorithms::SHA2_256, {});
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/transit/", Vault::Path{"sign/pq/sha2-256"})
+              .value());
 }
 
 TEST_CASE("Transit#decrypt does not throw on an unexpected body") {

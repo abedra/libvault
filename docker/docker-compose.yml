@@ -47,6 +47,24 @@ services:
       retries: 30
     networks:
       - integration
+  # Vault Enterprise, for the tests that need it. Starts only when asked for:
+  #   VAULT_LICENSE=... docker compose --profile enterprise up -d --wait
+  vault-enterprise:
+    image: hashicorp/vault-enterprise:2.2.2-ent
+    profiles: ["enterprise"]
+    ports:
+      - "8210:8200"
+    environment:
+      VAULT_ADDR: "http://0.0.0.0:8200"
+      VAULT_DEV_ROOT_TOKEN_ID: "vault-plaintext-root-token"
+      VAULT_LICENSE: "${VAULT_LICENSE:-}"
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - integration
 
 volumes:
   rabbitmq_data:

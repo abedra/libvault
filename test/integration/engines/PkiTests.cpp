@@ -102,3 +102,41 @@ TEST_CASE("Pki") {
     }
   }
 }
+
+// Vault 2.2.0 and later issue post-quantum ML-DSA certificates, in every
+// edition. Runs on its own mount so it doesn't touch the "pki" mount above.
+TEST_CASE("Pki ML-DSA") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+  Vault::SecretMount mount{"pki-ml-dsa"};
+  Vault::Sys::Mounts mounts{vaultClient};
+  mounts.disable(mount);
+  REQUIRE(mounts.enable(mount, {{"type", "pki"}}, {},
+                        {{"max_lease_ttl", "8760h"}}));
+  Vault::Pki pki{vaultClient, mount};
+
+  auto root = pki.generateRoot(Vault::RootCertificateTypes::INTERNAL,
+                               {{"common_name", "ml-dsa-root.example.com"},
+                                {"key_type", "ml-dsa"},
+                                {"parameter_set", "ml-dsa-87"},
+                                {"ttl", "8760h"}});
+  REQUIRE(root);
+  auto rootData = nlohmann::json::parse(root.value())["data"];
+  REQUIRE(!rootData["certificate"].empty());
+
+  REQUIRE(
+      pki.createRole(Vault::Path{"ml-dsa"}, {{"allowed_domains", "example.com"},
+                                             {"allow_subdomains", "true"},
+                                             {"key_type", "ml-dsa"},
+                                             {"parameter_set", "ml-dsa-65"},
+                                             {"max_ttl", "1h"}}));
+
+  auto issued =
+      pki.issue(Vault::Path{"ml-dsa"}, {{"common_name", "svc.example.com"}});
+  REQUIRE(issued);
+  auto data = nlohmann::json::parse(issued.value())["data"];
+  REQUIRE(data["private_key_type"] == "ml-dsa");
+  REQUIRE(!data["certificate"].empty());
+  REQUIRE(data["issuing_ca"] == rootData["certificate"]);
+
+  mounts.disable(mount);
+}

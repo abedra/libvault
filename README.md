@@ -57,6 +57,35 @@ int main(void)
 }
 ```
 
+## Post-Quantum Cryptography
+
+**TLS.** Vault offers a hybrid post-quantum key exchange (`X25519MLKEM768`) by
+default, and libvault uses it whenever the libcurl it is linked against
+supports it (with OpenSSL, 3.5 or later). Otherwise the connection quietly
+falls back to a classical key exchange. To refuse that fallback, require the
+post-quantum group:
+
+```cpp
+auto config = Vault::ConfigBuilder()
+                  .withTlsKeyExchangeGroups(
+                      Vault::TlsKeyExchangeGroups::POST_QUANTUM)
+                  .build();
+```
+
+Requests then fail unless the connection uses `X25519MLKEM768`.
+`withTlsKeyExchangeGroups` takes any colon-separated list of groups your TLS
+library knows.
+
+**PKI.** Vault 2.2.0 and later issue ML-DSA certificates in every edition. Pass
+`{"key_type", "ml-dsa"}` and a `{"parameter_set", "ml-dsa-65"}` (or `44`, `87`)
+when generating a root or intermediate, or in a role.
+
+**Transit.** ML-DSA, SLH-DSA and hybrid signing keys need Vault Enterprise.
+Create them with `Transit::createKey` and the `type` and `parameter_set` (and,
+for hybrid keys, `hybrid_key_type_pqc` and `hybrid_key_type_ec`) parameters,
+and use the `Transit::sign(key, parameters)` and `verify(key, parameters)`
+overloads, which leave the hash algorithm out of the request.
+
 ## JSON Serialization
 
 This project uses [nlohmann/json](https://github.com/nlohmann/json) internally
@@ -207,6 +236,9 @@ The following custom options can be provided to CMake to control your build:
   `add_subdirectory` or `FetchContent`.
 * `LIBVAULT_BUILD_INTEGRATION_TESTS [ON|OFF]` - `[Default OFF]` Build the
   integration tests (requires a configured, running Vault)
+* `LIBVAULT_BUILD_ENTERPRISE_TESTS [ON|OFF]` - `[Default OFF]` Build the
+  integration tests that need Vault Enterprise (see
+  [Vault Enterprise tests](#vault-enterprise-tests))
 * `LIBVAULT_ENABLE_COVERAGE [ON|OFF]` - `[Default OFF]` Enable gcov code coverage
 * `LIBVAULT_INSTALL [ON|OFF]` - Generate install targets. Defaults to `ON` when
   libvault is the top-level project and `OFF` otherwise.
@@ -271,6 +303,25 @@ cmake -S . -B build -DLIBVAULT_BUILD_INTEGRATION_TESTS=ON
 cmake --build build
 cd build && ctest
 ```
+
+### Vault Enterprise tests
+
+A few features, such as post-quantum signing in Transit, need Vault
+Enterprise. Their tests are off by default and run against a separate
+Enterprise instance on port 8210, which needs a license:
+
+```shell script
+VAULT_LICENSE=... docker compose -f docker/docker-compose.yml --profile enterprise up -d --wait vault-enterprise
+cmake -S . -B build -DLIBVAULT_BUILD_ENTERPRISE_TESTS=ON
+cmake --build build
+cd build && ctest -R '^Enterprise:'
+```
+
+`VAULT_ENTERPRISE_HOST`, `VAULT_ENTERPRISE_PORT` and `VAULT_ENTERPRISE_TOKEN`
+point the tests at another Enterprise Vault. Note that they recreate its
+`transit` mount. In CI, the `enterprise tests` job runs only when the
+repository variable `LIBVAULT_ENTERPRISE_TESTS` is `true` and the
+`VAULT_LICENSE` secret is set.
 
 ### Examples
 
