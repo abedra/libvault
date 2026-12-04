@@ -140,6 +140,30 @@ jobs:
             -Iinclude -Isrc -isystem lib -isystem "$inc" "$f"
         done
 
+  windows-msvc:
+    # Builds with MSVC and runs the unit tests: ConanCenter and other Windows
+    # users build with MSVC, whose headers differ from MinGW's (windows.h's
+    # min and max macros, for one).
+    name: windows msvc
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install curl
+      run: vcpkg install curl:x64-windows
+
+    - name: Configure
+      run: >
+        cmake -S . -B build
+        "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+
+    - name: Build
+      run: cmake --build build --config Release --parallel
+
+    - name: Test
+      run: ctest --test-dir build -C Release --output-on-failure
+
   sanitizers:
     name: sanitizers (${{ matrix.compiler.cxx }})
     runs-on: ubuntu-26.04

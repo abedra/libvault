@@ -7,11 +7,12 @@
 
 namespace {
 // curl reads integer options as long, which is 32 bits on Windows. Convert
-// explicitly, saturating values that do not fit.
+// explicitly, saturating values that do not fit. The parentheses around min
+// and max stop windows.h's min and max macros from expanding.
 long toCurlLong(int64_t value) {
   return static_cast<long>(
-      std::clamp<int64_t>(value, std::numeric_limits<long>::min(),
-                          std::numeric_limits<long>::max()));
+      std::clamp<int64_t>(value, (std::numeric_limits<long>::min)(),
+                          (std::numeric_limits<long>::max)()));
 }
 } // namespace
 
