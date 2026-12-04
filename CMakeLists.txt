@@ -231,7 +231,12 @@ if(LIBVAULT_BUILD_TESTS)
     GIT_SHALLOW TRUE
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
     GIT_TAG v3.16.1)
+  # Build Catch2 statically whatever BUILD_SHARED_LIBS says: a shared Catch2
+  # lands outside the test executables' directory, so Windows can't find it.
+  set(LIBVAULT_SAVED_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
+  set(BUILD_SHARED_LIBS OFF)
   FetchContent_MakeAvailable(Catch2)
+  set(BUILD_SHARED_LIBS ${LIBVAULT_SAVED_BUILD_SHARED_LIBS})
   list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 
   include(CTest)
