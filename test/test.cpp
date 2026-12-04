@@ -538,3 +538,102 @@ TEST_CASE("Unused-parameter fixes: deprecated overloads still work") {
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
+
+// A copyable strategy that counts how often it authenticates, so tests can
+// tell which copy of a strategy a Client uses.
+class CountingStrategy : public Vault::AuthenticationStrategy {
+public:
+  std::optional<Vault::AuthenticationResponse>
+  authenticate([[maybe_unused]] const Vault::Client &client) override {
+    ++calls;
+    return Vault::AuthenticationResponse{
+        Vault::HttpResponseBodyString{""},
+        Vault::Token{"token-" + std::to_string(calls)}};
+  }
+
+  int calls = 0;
+};
+
+static int callsOf(const Vault::Client &client) {
+  return dynamic_cast<CountingStrategy &>(client.getAuthenticationStrategy())
+      .calls;
+}
+
+// Builds a client from a temporary strategy, which goes away when this
+// function returns: the pattern that left a dangling reference before.
+static Vault::Client makeOwningClient() {
+  return Vault::Client{config, CountingStrategy{}};
+}
+
+TEST_CASE("Client#keeps its own copy of a temporary strategy") {
+  auto client = makeOwningClient();
+
+  REQUIRE(client.getToken().value() == "token-1");
+  REQUIRE(callsOf(client) == 1);
+
+  // The strategy is still alive and usable to authenticate again.
+  auto again = client.getAuthenticationStrategy().authenticate(client);
+  REQUIRE(again);
+  REQUIRE(again->token.value() == "token-2");
+  REQUIRE(callsOf(client) == 2);
+}
+
+TEST_CASE("Client#takes a moved-from named strategy as its own") {
+  CountingStrategy strategy;
+  auto client = Vault::Client{config, std::move(strategy)};
+
+  REQUIRE(&client.getAuthenticationStrategy() != &strategy);
+  REQUIRE(callsOf(client) == 1);
+}
+
+TEST_CASE("Client#copies own independent copies of an owned strategy") {
+  auto original = makeOwningClient();
+  auto copy = original;
+  auto withToken = Vault::Client{original, Vault::Token{"other"}};
+
+  REQUIRE(&copy.getAuthenticationStrategy() !=
+          &original.getAuthenticationStrategy());
+  REQUIRE(&withToken.getAuthenticationStrategy() !=
+          &original.getAuthenticationStrategy());
+  REQUIRE(copy.getToken().value() == "token-1");
+  REQUIRE(withToken.getToken().value() == "other");
+
+  copy.getAuthenticationStrategy().authenticate(copy);
+  REQUIRE(callsOf(copy) == 2);
+  REQUIRE(callsOf(original) == 1);
+  REQUIRE(callsOf(withToken) == 1);
+}
+
+TEST_CASE("Client#copies outlive the client they were copied from") {
+  std::optional<Vault::Client> copy;
+  {
+    auto original = makeOwningClient();
+    copy.emplace(original, Vault::Token{"other"});
+  }
+
+  auto again = copy->getAuthenticationStrategy().authenticate(*copy);
+  REQUIRE(again);
+  REQUIRE(again->token.value() == "token-2");
+}
+
+TEST_CASE("Client#refers to a named strategy, as before") {
+  CountingStrategy strategy;
+  auto client = Vault::Client{config, strategy};
+  auto copy = client;
+  auto withToken = Vault::Client{client, Vault::Token{"other"}};
+
+  REQUIRE(&client.getAuthenticationStrategy() == &strategy);
+  REQUIRE(&copy.getAuthenticationStrategy() == &strategy);
+  REQUIRE(&withToken.getAuthenticationStrategy() == &strategy);
+  REQUIRE(strategy.calls == 1);
+}
+
+TEST_CASE("Client#owning constructors also take error callbacks") {
+  int httpErrors = 0;
+  auto client = Vault::Client{
+      config, CountingStrategy{},
+      [&]([[maybe_unused]] const std::string &error) { ++httpErrors; }};
+
+  REQUIRE(client.getToken().value() == "token-1");
+  REQUIRE(callsOf(client) == 1);
+}

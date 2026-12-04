@@ -54,6 +54,13 @@ history.
 
 ### Added
 
+- `Client` can keep its own copy of its authentication strategy. Pass a
+  temporary or `std::move` a strategy, e.g.
+  `Vault::Client{config, Vault::AppRoleStrategy{roleId, secretId}}`, and the
+  client stores it; each copy of the client gets its own copy. Passing a named
+  strategy still refers to it, as before, and it must outlive the client.
+  Previously, building a client from a local strategy inside a helper left the
+  client referring to a destroyed object.
 - `libvault::vault` alias target for `add_subdirectory` and `FetchContent`
   users.
 - Static library and Windows DLL install destinations.

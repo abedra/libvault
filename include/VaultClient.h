@@ -3,10 +3,12 @@
 #include <curl/curl.h>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <variant>
@@ -338,8 +340,74 @@ public:
   authenticate(const Client &client) = 0;
 };
 
+// A Client authenticates with its AuthenticationStrategy when it is
+// constructed, and keeps the strategy so it can authenticate again.
+//
+// Pass a temporary (or std::move a strategy) and the Client keeps its own
+// copy of it; copies of the Client each get their own copy too:
+//
+//   Vault::Client client{config, Vault::AppRoleStrategy{roleId, secretId}};
+//
+// Pass a named strategy and the Client refers to it instead: the strategy
+// must then outlive the Client and every copy of it.
 class Client {
+  // Selects the owning constructors: an rvalue of a concrete strategy type.
+  // Lvalues keep selecting the reference constructors, as before.
+  template <class Strategy>
+  using EnableIfOwned = std::enable_if_t<
+      !std::is_lvalue_reference_v<Strategy> &&
+      std::is_base_of_v<AuthenticationStrategy, std::decay_t<Strategy>>>;
+
+  // Holds a Client's own copy of its strategy, and copies it when the Client
+  // is copied. Empty when the Client refers to a caller-owned strategy.
+  class OwnedStrategy {
+  public:
+    OwnedStrategy() = default;
+    OwnedStrategy(const OwnedStrategy &other)
+        : model_(other.model_ ? other.model_->clone() : nullptr) {}
+    OwnedStrategy(OwnedStrategy &&) noexcept = default;
+    OwnedStrategy &operator=(const OwnedStrategy &) = delete;
+    OwnedStrategy &operator=(OwnedStrategy &&) = delete;
+    ~OwnedStrategy() = default;
+
+    template <class Strategy> static OwnedStrategy of(Strategy &&strategy) {
+      using Concrete = std::decay_t<Strategy>;
+      static_assert(std::is_copy_constructible_v<Concrete>,
+                    "a strategy the Client keeps must be copyable, because "
+                    "copying the Client copies it; otherwise pass a named "
+                    "strategy that outlives the Client");
+      OwnedStrategy owned;
+      owned.model_ =
+          std::make_unique<Model<Concrete>>(std::forward<Strategy>(strategy));
+      return owned;
+    }
+
+    [[nodiscard]] AuthenticationStrategy *get() const {
+      return model_ ? &model_->strategy() : nullptr;
+    }
+
+  private:
+    struct Concept {
+      virtual ~Concept() = default;
+      [[nodiscard]] virtual std::unique_ptr<Concept> clone() const = 0;
+      virtual AuthenticationStrategy &strategy() = 0;
+    };
+
+    template <class Concrete> struct Model final : Concept {
+      explicit Model(Concrete strategy) : strategy_(std::move(strategy)) {}
+      [[nodiscard]] std::unique_ptr<Concept> clone() const override {
+        return std::make_unique<Model>(strategy_);
+      }
+      AuthenticationStrategy &strategy() override { return strategy_; }
+
+      Concrete strategy_;
+    };
+
+    std::unique_ptr<Concept> model_;
+  };
+
 public:
+  Client(const Client &other);
   Client(const Client &other, Token token);
   Client(Config &config, AuthenticationStrategy &authStrategy); // NOLINT
   Client(
@@ -347,6 +415,24 @@ public:
       HttpErrorCallback httpErrorCallback,
       ResponseErrorCallback responseErrorCallback =
           []([[maybe_unused]] const HttpResponse &err) {});
+
+  template <class Strategy, class = EnableIfOwned<Strategy>>
+  Client(Config &config, Strategy &&authStrategy) // NOLINT
+      : Client(config, OwnedStrategy::of(std::forward<Strategy>(authStrategy)),
+               nullptr, HttpClient(config)) {}
+
+  template <class Strategy, class = EnableIfOwned<Strategy>>
+  Client(
+      Config &config, Strategy &&authStrategy, // NOLINT
+      HttpErrorCallback httpErrorCallback,
+      ResponseErrorCallback responseErrorCallback =
+          []([[maybe_unused]] const HttpResponse &err) {})
+      : Client(config, OwnedStrategy::of(std::forward<Strategy>(authStrategy)),
+               nullptr,
+               HttpClient(config, std::move(httpErrorCallback),
+                          std::move(responseErrorCallback))) {}
+
+  Client &operator=(const Client &) = delete;
   virtual ~Client() = default;
 
   [[nodiscard]] virtual bool is_authenticated() const {
@@ -372,6 +458,11 @@ public:
   }
 
 private:
+  // Every public constructor except the copies ends up here. Exactly one of
+  // `owned` and `borrowed` holds the strategy.
+  Client(Config &config, OwnedStrategy owned, AuthenticationStrategy *borrowed,
+         HttpClient httpClient);
+
   bool debug_;
   bool tls_;
   Host host_;
@@ -379,6 +470,7 @@ private:
   Token token_;
   Namespace namespace_;
   HttpClient httpClient_;
+  OwnedStrategy ownedStrategy_; // must precede authStrategy_
   AuthenticationStrategy &authStrategy_;
   std::filesystem::path caBundle_;
 };

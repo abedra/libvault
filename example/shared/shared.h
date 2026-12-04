@@ -2,6 +2,7 @@
 #include "../../lib/json.hpp"
 #include "VaultClient.h"
 #include <iostream>
+#include <utility>
 
 inline Vault::Client getRootClient(const Vault::Token &rootToken) {
   Vault::TokenStrategy tokenStrategy{rootToken};
@@ -14,7 +15,7 @@ inline Vault::Client getRootClient(const Vault::Token &rootToken) {
     std::cout << err.statusCode << " : " << err.url.value() << " : "
               << err.body.value() << std::endl;
   };
-  return Vault::Client{config, tokenStrategy, httpErrorCallback,
+  return Vault::Client{config, std::move(tokenStrategy), httpErrorCallback,
                        responseCallback};
 }
 
@@ -24,7 +25,7 @@ inline Vault::Client getAppRoleClient(const Vault::RoleId &roleId,
   Vault::AppRoleStrategy authStrategy{roleId, secretId, mount};
   Vault::Config config = Vault::ConfigBuilder().withTlsEnabled(false).build();
 
-  return Vault::Client{config, authStrategy};
+  return Vault::Client{config, std::move(authStrategy)};
 }
 
 inline Vault::Client getJwtClient(const Vault::RoleId &role,
@@ -41,7 +42,7 @@ inline Vault::Client getJwtClient(const Vault::RoleId &role,
               << err.body.value() << std::endl;
   };
 
-  return Vault::Client{config, authStrategy, httpErrorCallback,
+  return Vault::Client{config, std::move(authStrategy), httpErrorCallback,
                        responseCallback};
 }
 

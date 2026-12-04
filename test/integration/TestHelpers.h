@@ -4,6 +4,7 @@
 #include <iostream>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "VaultClient.h"
@@ -46,7 +47,7 @@ inline Vault::Client login() {
                              .withDebug(false)
                              .build();
 
-  return Vault::Client{config, tokenStrategy, httpErrorCallback,
+  return Vault::Client{config, std::move(tokenStrategy), httpErrorCallback,
                        emptyResponseErrorCallback};
 }
 } // namespace Token
@@ -66,7 +67,7 @@ inline Vault::Client login() {
                              .withDebug(false)
                              .build();
 
-  return Vault::Client{config, authStrategy, httpErrorCallback,
+  return Vault::Client{config, std::move(authStrategy), httpErrorCallback,
                        emptyResponseErrorCallback};
 }
 } // namespace AppRole
@@ -86,8 +87,8 @@ inline Vault::Client login() {
                              .withDebug(false)
                              .build();
 
-  return Vault::Client{config, wrappedAuthStrategy, httpErrorCallback,
-                       responseErrorCallback};
+  return Vault::Client{config, std::move(wrappedAuthStrategy),
+                       httpErrorCallback, responseErrorCallback};
 }
 } // namespace WrappedAppRole
 
@@ -105,7 +106,7 @@ inline Vault::Client login() {
                              .withDebug(false)
                              .build();
 
-  return Vault::Client{config, ldapStrategy, httpErrorCallback,
+  return Vault::Client{config, std::move(ldapStrategy), httpErrorCallback,
                        responseErrorCallback};
 }
 } // namespace Ldap
