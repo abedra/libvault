@@ -71,6 +71,20 @@ history.
     `Database::reloadPlugin`; `MongoDBAtlas::readConfiguration`;
     `Nomad::deleteAccessConfiguration`; `RabbitMq::readLeaseConfiguration`
     and `listRoles`; `ActiveDirectory::rotateRole`.
+- Auth methods:
+  - Every auth method class takes an optional mount `Path`, as `AppRole` and
+    `JwtOidc` already did, and so do `LdapStrategy` and `TlsStrategy`.
+    Leading and trailing slashes are ignored.
+  - New `Saml` (Vault Enterprise).
+  - `AppRole::tidySecretIds` and `readLocalSecretIds`.
+  - AWS: the identity access list and role tag deny list, which replace the
+    whitelist and blacklist, and `createRole`.
+  - `JwtOidc::oidcCallback(query)` and `oidcFormPostCallback`.
+  - GitHub `listTeamMappings`, `listUserMappings`, `deleteTeamMapping` and
+    `deleteUserMapping`; `Okta::verify`; `Radius::readConfig`; `Tls::readConfig`
+    and `listCrls`; `OCI::deleteConfig`; `rotateRoot` for Azure, Google Cloud
+    and LDAP; `Tokens::revokeOAuth` (Enterprise); and `updateRole`,
+    `updateUser` or `updateGroup` where Vault's create endpoint also updates.
 - `HttpConsumer::patch` with a JSON producer.
 - `HttpClient::patch`, a `HttpClient::del` that sends a body, and
   `HttpClient::stream` for responses read as they arrive, with matching
@@ -88,6 +102,13 @@ history.
   `generateRolesetToken` and `generateRolesetKey`.
 - `Kmip::lookupCredential(scope, role)`: Vault requires `serial_number`. Use
   the overload that takes a query.
+- `AppRole::tidy(role)`: use `tidySecretIds`. It now tidies instead of
+  creating a secret ID (see Fixed).
+- `AWS::Auth::crateRole`, and the whitelist and blacklist methods: use
+  `createRole` and the access list and deny list methods. Vault deprecated the
+  old endpoints in 1.7.
+- `JwtOidc::oidcCallback()`: the callback needs `state`, `code` and
+  `client_nonce`. Use the overload that takes a query.
 
 ### Fixed
 
@@ -107,6 +128,15 @@ history.
   - `Transform`'s FPE, masking and tokenization transformations used
     `transformation/<type>/` instead of `transformations/<type>/`, and its
     stores used `store/` instead of `stores/`.
+- Auth method requests that went to the wrong path:
+  - `AppRole::tidy(role)` posted to `role/:name/secret-id`, which creates a
+    secret ID, instead of `tidy/secret-id`.
+  - `AppRole`'s `getRoleProperty`, `updateRoleProperty` and
+    `deleteRoleProperty` joined the role and property without a slash unless
+    the property started with one.
+  - `Okta::login` posted to `login<username>`, missing the slash.
+  - An `AppRole`, `JwtOidc`, `AppRoleStrategy` or `JwtStrategy` mount given
+    with slashes produced `//` in the URL.
 - `Sys::Plugins::list(type)` sent a GET, which Vault answers with 405. It now
   sends a LIST.
 - Request bodies are sent with an explicit length, so a body holding NUL

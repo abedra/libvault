@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::AppRole::list() const {
   return HttpConsumer::list(client_, getUrl(Path{}));
@@ -39,21 +40,23 @@ Vault::AppRole::updateRoleId(const Path &roleName,
 std::optional<std::string>
 Vault::AppRole::getRoleProperty(const Path &roleName,
                                 const Path &propertyName) const {
-  return HttpConsumer::get(client_, getUrl(Path{roleName + propertyName}));
+  return HttpConsumer::get(client_,
+                           getUrl(propertyPath(roleName, propertyName)));
 }
 
 std::optional<std::string>
 Vault::AppRole::updateRoleProperty(const Path &roleName,
                                    const Path &propertyName,
                                    const Parameters &parameters) const {
-  return HttpConsumer::post(client_, getUrl(Path{roleName + propertyName}),
-                            parameters);
+  return HttpConsumer::post(
+      client_, getUrl(propertyPath(roleName, propertyName)), parameters);
 }
 
 std::optional<std::string>
 Vault::AppRole::deleteRoleProperty(const Path &roleName,
                                    const Path &propertyName) const {
-  return HttpConsumer::del(client_, getUrl(Path{roleName + propertyName}));
+  return HttpConsumer::del(client_,
+                           getUrl(propertyPath(roleName, propertyName)));
 }
 
 std::optional<std::string>
@@ -105,11 +108,35 @@ Vault::AppRole::customSecretId(const Path &roleName,
       client_, getUrl(Path{roleName + "/custom-secret-id"}), parameters);
 }
 
-std::optional<std::string> Vault::AppRole::tidy(const Path &roleName) const {
-  return HttpConsumer::post(client_, getUrl(Path{roleName + "/secret-id"}),
-                            Parameters{});
+std::optional<std::string>
+Vault::AppRole::tidy([[maybe_unused]] const Path &roleName) const {
+  return tidySecretIds();
+}
+
+std::optional<std::string> Vault::AppRole::tidySecretIds() const {
+  return HttpConsumer::post(
+      client_,
+      client_.getUrl(helpers::auth_mount_url(mount_), Path{"tidy/secret-id"}),
+      Parameters{});
+}
+
+// Joins a role and one of its properties, with or without a leading slash on
+// the property ("period" or "/period").
+Vault::Path Vault::AppRole::propertyPath(const Path &roleName,
+                                         const Path &propertyName) {
+  std::string_view property = propertyName.value();
+  while (!property.empty() && property.front() == '/') {
+    property.remove_prefix(1);
+  }
+  return Path{roleName.value() + "/" + std::string(property)};
 }
 
 Vault::Url Vault::AppRole::getUrl(const Path &path) const {
-  return client_.getUrl("/v1/auth/" + mount_ + "/role/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_) + "role/", path);
+}
+
+std::optional<std::string>
+Vault::AppRole::readLocalSecretIds(const Path &name) const {
+  return HttpConsumer::get(
+      client_, getUrl(Path{std::string{} + name + "/local-secret-ids"}));
 }

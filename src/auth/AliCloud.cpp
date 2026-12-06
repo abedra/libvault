@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::AliCloud::Auth::listRoles() {
   return HttpConsumer::list(client_, getUrl(Path{"roles"}));
@@ -24,5 +25,11 @@ Vault::AliCloud::Auth::login(const Parameters &parameters) {
 }
 
 Vault::Url Vault::AliCloud::Auth::getUrl(const Vault::Path &path) {
-  return client_.getUrl("/v1/auth/alicloud/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::AliCloud::Auth::updateRole(const Path &name,
+                                  const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"role/" + name}), parameters);
 }

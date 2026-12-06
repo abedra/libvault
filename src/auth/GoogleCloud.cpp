@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::GoogleCloud::Auth::configure(const Parameters &parameters) {
@@ -49,5 +50,16 @@ Vault::GoogleCloud::Auth::login(const Parameters &parameters) {
 }
 
 Vault::Url Vault::GoogleCloud::Auth::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/gcp/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Auth::updateRole(const Path &name,
+                                     const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"role/" + name}), parameters);
+}
+
+std::optional<std::string> Vault::GoogleCloud::Auth::rotateRoot() {
+  return HttpConsumer::post(client_, getUrl(Path{"config/rotate-root"}),
+                            Parameters{});
 }

@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Tls::createRole(const Path &path, const Parameters &parameters) const {
@@ -41,5 +42,18 @@ Vault::Tls::login(const Parameters &parameters) const {
 }
 
 Vault::Url Vault::Tls::getUrl(const Path &path) const {
-  return client_.getUrl("/v1/auth/cert/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::Tls::readConfig() {
+  return HttpConsumer::get(client_, getUrl(Path{"config"}));
+}
+
+std::optional<std::string>
+Vault::Tls::updateRole(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"certs/" + name}), parameters);
+}
+
+std::optional<std::string> Vault::Tls::listCrls() {
+  return HttpConsumer::list(client_, getUrl(Path{"crls"}));
 }

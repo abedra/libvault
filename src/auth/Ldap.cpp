@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Ldap::configure(const Parameters &parameters) {
@@ -61,5 +62,10 @@ std::optional<std::string> Vault::Ldap::login(const Path &path,
 }
 
 Vault::Url Vault::Ldap::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/ldap/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::Ldap::rotateRoot() {
+  return HttpConsumer::post(client_, getUrl(Path{"config/rotate-root"}),
+                            Parameters{});
 }

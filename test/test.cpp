@@ -2363,3 +2363,292 @@ TEST_CASE("KeyValue#patch and subkeys") {
   Vault::KeyValue v1(vaultClient, Vault::KeyValue::Version::v1);
   REQUIRE_FALSE(v1.patch(name, {{"foo", "bar"}}));
 }
+
+TEST_CASE("Auth methods#endpoints use the documented methods and URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  Vault::AliCloud::Auth a_AliCloud_Auth(vaultClient);
+  Vault::AWS::Auth a_AWS_Auth(vaultClient);
+  Vault::Azure::Auth a_Azure_Auth(vaultClient);
+  Vault::GoogleCloud::Auth a_GoogleCloud_Auth(vaultClient);
+  Vault::CloudFoundry a_CloudFoundry(vaultClient);
+  Vault::GitHub a_GitHub(vaultClient);
+  Vault::Kubernetes a_Kubernetes(vaultClient);
+  Vault::Ldap a_Ldap(vaultClient);
+  Vault::OCI a_OCI(vaultClient);
+  Vault::Okta a_Okta(vaultClient);
+  Vault::Radius a_Radius(vaultClient);
+  Vault::Tls a_Tls(vaultClient);
+  Vault::Tokens a_Tokens(vaultClient);
+  Vault::JwtOidc a_JwtOidc(vaultClient);
+  Vault::AppRole a_AppRole(vaultClient);
+  Vault::Saml a_Saml(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls = {
+      {[&] { return a_AliCloud_Auth.updateRole(Vault::Path{"name"}, none); },
+       "POST", "auth/alicloud/role/name"},
+      {[&] { return a_AWS_Auth.createRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/aws/role/name"},
+      {[&] { return a_AWS_Auth.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/aws/role/name"},
+      {[&] { return a_AWS_Auth.configureIdentityAccessListTidy(none); }, "POST",
+       "auth/aws/config/tidy/identity-accesslist"},
+      {[&] { return a_AWS_Auth.readIdentityAccessListTidy(); }, "GET",
+       "auth/aws/config/tidy/identity-accesslist"},
+      {[&] { return a_AWS_Auth.deleteIdentityAccessListTidy(); }, "DEL",
+       "auth/aws/config/tidy/identity-accesslist"},
+      {[&] { return a_AWS_Auth.configureRoleTagDenyListTidy(none); }, "POST",
+       "auth/aws/config/tidy/roletag-denylist"},
+      {[&] { return a_AWS_Auth.readRoleTagDenyListTidy(); }, "GET",
+       "auth/aws/config/tidy/roletag-denylist"},
+      {[&] { return a_AWS_Auth.deleteRoleTagDenyListTidy(); }, "DEL",
+       "auth/aws/config/tidy/roletag-denylist"},
+      {[&] { return a_AWS_Auth.denyRoleTag(Vault::Path{"tag"}); }, "POST",
+       "auth/aws/roletag-denylist/tag"},
+      {[&] { return a_AWS_Auth.readRoleTagDenyList(Vault::Path{"tag"}); },
+       "GET", "auth/aws/roletag-denylist/tag"},
+      {[&] { return a_AWS_Auth.listRoleTagDenyList(); }, "LIST",
+       "auth/aws/roletag-denylist"},
+      {[&] { return a_AWS_Auth.deleteRoleTagDenyList(Vault::Path{"tag"}); },
+       "DEL", "auth/aws/roletag-denylist/tag"},
+      {[&] { return a_AWS_Auth.tidyRoleTagDenyList(none); }, "POST",
+       "auth/aws/tidy/roletag-denylist"},
+      {[&] {
+         return a_AWS_Auth.readIdentityAccessList(Vault::Path{"instance"});
+       },
+       "GET", "auth/aws/identity-accesslist/instance"},
+      {[&] { return a_AWS_Auth.listIdentityAccessList(); }, "LIST",
+       "auth/aws/identity-accesslist"},
+      {[&] {
+         return a_AWS_Auth.deleteIdentityAccessList(Vault::Path{"instance"});
+       },
+       "DEL", "auth/aws/identity-accesslist/instance"},
+      {[&] { return a_AWS_Auth.tidyIdentityAccessList(none); }, "POST",
+       "auth/aws/tidy/identity-accesslist"},
+      {[&] { return a_Azure_Auth.updateRole(Vault::Path{"name"}, none); },
+       "POST", "auth/azure/role/name"},
+      {[&] { return a_Azure_Auth.rotateRoot(); }, "POST",
+       "auth/azure/rotate-root"},
+      {[&] { return a_GoogleCloud_Auth.updateRole(Vault::Path{"name"}, none); },
+       "POST", "auth/gcp/role/name"},
+      {[&] { return a_GoogleCloud_Auth.rotateRoot(); }, "POST",
+       "auth/gcp/config/rotate-root"},
+      {[&] { return a_CloudFoundry.updateRole(Vault::Path{"name"}, none); },
+       "POST", "auth/cf/roles/name"},
+      {[&] { return a_GitHub.listTeamMappings(); }, "LIST",
+       "auth/github/map/teams"},
+      {[&] { return a_GitHub.deleteTeamMapping(Vault::Path{"team"}); }, "DEL",
+       "auth/github/map/teams/team"},
+      {[&] { return a_GitHub.listUserMappings(); }, "LIST",
+       "auth/github/map/users"},
+      {[&] { return a_GitHub.deleteUserMapping(Vault::Path{"user"}); }, "DEL",
+       "auth/github/map/users/user"},
+      {[&] { return a_Kubernetes.updateRole(Vault::Path{"name"}, none); },
+       "POST", "auth/kubernetes/role/name"},
+      {[&] { return a_Ldap.rotateRoot(); }, "POST",
+       "auth/ldap/config/rotate-root"},
+      {[&] { return a_OCI.deleteConfig(); }, "DEL", "auth/oci/config"},
+      {[&] { return a_OCI.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/oci/role/name"},
+      {[&] { return a_Okta.updateUser(Vault::Path{"name"}, none); }, "POST",
+       "auth/okta/users/name"},
+      {[&] { return a_Okta.updateGroup(Vault::Path{"name"}, none); }, "POST",
+       "auth/okta/groups/name"},
+      {[&] { return a_Okta.verify(Vault::Path{"nonce"}); }, "GET",
+       "auth/okta/verify/nonce"},
+      {[&] { return a_Radius.readConfig(); }, "GET", "auth/radius/config"},
+      {[&] { return a_Radius.updateUser(Vault::Path{"name"}, none); }, "POST",
+       "auth/radius/users/name"},
+      {[&] { return a_Tls.readConfig(); }, "GET", "auth/cert/config"},
+      {[&] { return a_Tls.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/cert/certs/name"},
+      {[&] { return a_Tls.listCrls(); }, "LIST", "auth/cert/crls"},
+      {[&] { return a_Tokens.revokeOAuth(none); }, "POST",
+       "auth/token/revoke-oauth"},
+      {[&] { return a_JwtOidc.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/jwt/role/name"},
+      {[&] { return a_JwtOidc.oidcCallback(none); }, "GET",
+       "auth/jwt/oidc/callback"},
+      {[&] { return a_JwtOidc.oidcFormPostCallback(none); }, "POST",
+       "auth/jwt/oidc/callback"},
+      {[&] { return a_AppRole.readLocalSecretIds(Vault::Path{"name"}); }, "GET",
+       "auth/approle/role/name/local-secret-ids"},
+      {[&] { return a_Saml.configure(none); }, "POST", "auth/saml/config"},
+      {[&] { return a_Saml.readConfig(); }, "GET", "auth/saml/config"},
+      {[&] { return a_Saml.createRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/saml/role/name"},
+      {[&] { return a_Saml.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "auth/saml/role/name"},
+      {[&] { return a_Saml.readRole(Vault::Path{"name"}); }, "GET",
+       "auth/saml/role/name"},
+      {[&] { return a_Saml.listRoles(); }, "LIST", "auth/saml/role"},
+      {[&] { return a_Saml.deleteRole(Vault::Path{"name"}); }, "DEL",
+       "auth/saml/role/name"},
+      {[&] { return a_Saml.ssoServiceUrl(none); }, "POST",
+       "auth/saml/sso_service_url"},
+      {[&] { return a_Saml.token(none); }, "POST", "auth/saml/token"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
+TEST_CASE("Auth methods#take a custom mount path") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  // Leading and trailing slashes on the mount are ignored.
+  const Vault::Path mount{"/team/method/"};
+  {
+    Vault::AliCloud::Auth m_AliCloud_Auth(vaultClient, mount);
+    REQUIRE(m_AliCloud_Auth.updateRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/role/name"));
+  }
+  {
+    Vault::AWS::Auth m_AWS_Auth(vaultClient, mount);
+    REQUIRE(m_AWS_Auth.createRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/role/name"));
+  }
+  {
+    Vault::Azure::Auth m_Azure_Auth(vaultClient, mount);
+    REQUIRE(m_Azure_Auth.updateRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/role/name"));
+  }
+  {
+    Vault::GoogleCloud::Auth m_GoogleCloud_Auth(vaultClient, mount);
+    REQUIRE(m_GoogleCloud_Auth.updateRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/role/name"));
+  }
+  {
+    Vault::CloudFoundry m_CloudFoundry(vaultClient, mount);
+    REQUIRE(m_CloudFoundry.updateRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/roles/name"));
+  }
+  {
+    Vault::GitHub m_GitHub(vaultClient, mount);
+    REQUIRE(m_GitHub.listTeamMappings());
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/map/teams"));
+  }
+  {
+    Vault::Kubernetes m_Kubernetes(vaultClient, mount);
+    REQUIRE(m_Kubernetes.updateRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/role/name"));
+  }
+  {
+    Vault::Ldap m_Ldap(vaultClient, mount);
+    REQUIRE(m_Ldap.rotateRoot());
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/config/rotate-root"));
+  }
+  {
+    Vault::OCI m_OCI(vaultClient, mount);
+    REQUIRE(m_OCI.deleteConfig());
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/config"));
+  }
+  {
+    Vault::Okta m_Okta(vaultClient, mount);
+    REQUIRE(m_Okta.updateUser(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/users/name"));
+  }
+  {
+    Vault::Radius m_Radius(vaultClient, mount);
+    REQUIRE(m_Radius.readConfig());
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/config"));
+  }
+  {
+    Vault::Tls m_Tls(vaultClient, mount);
+    REQUIRE(m_Tls.readConfig());
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/config"));
+  }
+  {
+    Vault::Saml m_Saml(vaultClient, mount);
+    REQUIRE(m_Saml.configure(none));
+    REQUIRE(httpClient.lastUrl() == url("auth/team/method/config"));
+  }
+}
+
+TEST_CASE("Auth methods#requests that went to the wrong path") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  const Vault::Path role{"r"};
+
+  Vault::AppRole appRole(vaultClient);
+  // Tidying posted to role/:name/secret-id, which creates a secret ID.
+  REQUIRE(appRole.tidySecretIds());
+  REQUIRE(httpClient.lastMethod() == "POST");
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/tidy/secret-id"));
+  // A property without a leading slash was joined to the role without one.
+  REQUIRE(appRole.getRoleProperty(role, Vault::Path{"period"}));
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/role/r/period"));
+  REQUIRE(appRole.updateRoleProperty(role, Vault::Path{"/period"}, none));
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/role/r/period"));
+  REQUIRE(appRole.deleteRoleProperty(role, Vault::Path{"token-ttl"}));
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/role/r/token-ttl"));
+  // A mount given with slashes gave /v1/auth//approle//role/.
+  REQUIRE(Vault::AppRole(vaultClient, Vault::Path{"/approle/"}).list());
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/role/"));
+
+  REQUIRE(Vault::Okta(vaultClient).login(Vault::Path{"u"}, none));
+  REQUIRE(httpClient.lastUrl() == url("auth/okta/login/u"));
+
+  Vault::JwtOidc oidc(vaultClient, Vault::Path{"oidc"});
+  REQUIRE(oidc.oidcCallback({{"state", "s"}, {"code", "c"}}));
+  REQUIRE(httpClient.lastMethod() == "GET");
+  REQUIRE(httpClient.lastUrl() ==
+          url("auth/oidc/oidc/callback") + "?code=c&state=s");
+}
+
+TEST_CASE("Auth strategies#log in at a custom mount") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse(R"({"auth":{"client_token":"t"}})"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+
+  Vault::LdapStrategy(std::string{"u"}, std::string{"p"})
+      .authenticate(vaultClient);
+  REQUIRE(httpClient.lastUrl() == url("auth/ldap/login/u"));
+  Vault::LdapStrategy(std::string{"u"}, std::string{"p"},
+                      Vault::Path{"corp-ldap"})
+      .authenticate(vaultClient);
+  REQUIRE(httpClient.lastUrl() == url("auth/corp-ldap/login/u"));
+
+  Vault::AppRoleStrategy(Vault::RoleId{"r"}, Vault::SecretId{"s"})
+      .authenticate(vaultClient);
+  REQUIRE(httpClient.lastUrl() == url("auth/approle/login"));
+  Vault::AppRoleStrategy(Vault::RoleId{"r"}, Vault::SecretId{"s"},
+                         Vault::Path{"/team/approle/"})
+      .authenticate(vaultClient);
+  REQUIRE(httpClient.lastUrl() == url("auth/team/approle/login"));
+
+  Vault::JwtStrategy(Vault::RoleId{"r"}, Vault::Jwt{"j"}, Vault::Path{"oidc"})
+      .authenticate(vaultClient);
+  REQUIRE(httpClient.lastUrl() == url("auth/oidc/login"));
+}

@@ -2,9 +2,16 @@
 
 #include "VaultClient.h"
 #include "json.hpp"
+#include "support/Mount.h"
 
 Vault::LdapStrategy::LdapStrategy(std::string username, std::string password)
-    : username_(std::move(username)), password_(std::move(password)) {}
+    : username_(std::move(username)), password_(std::move(password)),
+      mount_(Path{"ldap"}) {}
+
+Vault::LdapStrategy::LdapStrategy(std::string username, std::string password,
+                                  Path mount)
+    : username_(std::move(username)), password_(std::move(password)),
+      mount_(std::move(mount)) {}
 
 std::optional<Vault::AuthenticationResponse>
 Vault::LdapStrategy::authenticate(const Vault::Client &client) {
@@ -18,6 +25,6 @@ Vault::LdapStrategy::authenticate(const Vault::Client &client) {
 }
 
 Vault::Url Vault::LdapStrategy::getUrl(const Vault::Client &client,
-                                       const Vault::Path &username) {
-  return client.getUrl("/v1/auth/ldap/login/", username);
+                                       const Vault::Path &username) const {
+  return client.getUrl(helpers::auth_mount_url(mount_) + "login/", username);
 }

@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::OCI::configure(const Parameters &parameters) {
   return HttpConsumer::post(client_, getUrl(Path{"config"}), parameters);
@@ -31,5 +32,14 @@ std::optional<std::string> Vault::OCI::login(const Path &path,
 }
 
 Vault::Url Vault::OCI::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/oci/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::OCI::deleteConfig() {
+  return HttpConsumer::del(client_, getUrl(Path{"config"}));
+}
+
+std::optional<std::string>
+Vault::OCI::updateRole(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"role/" + name}), parameters);
 }

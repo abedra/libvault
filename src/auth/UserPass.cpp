@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::UserPass::createUser(const Path &path, const Parameters &parameters) {
@@ -41,5 +42,5 @@ Vault::UserPass::login(const Path &path, const Parameters &parameters) {
 }
 
 Vault::Url Vault::UserPass::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/userpass/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
 }

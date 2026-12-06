@@ -1,4 +1,6 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
+#include "support/Query.h"
 
 std::optional<std::string>
 Vault::JwtOidc::configure(const Parameters &parameters) const {
@@ -42,5 +44,22 @@ Vault::JwtOidc::jwtLogin(const Parameters &parameters) const {
 }
 
 Vault::Url Vault::JwtOidc::getUrl(const Path &path) const {
-  return client_.getUrl("/v1/auth/" + mount_ + "/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::JwtOidc::updateRole(const Path &name,
+                           const Parameters &parameters) const {
+  return HttpConsumer::post(client_, getUrl(Path{"role/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::JwtOidc::oidcCallback(const Parameters &query) const {
+  return HttpConsumer::get(
+      client_, helpers::with_query(getUrl(Path{"oidc/callback"}), query));
+}
+
+std::optional<std::string>
+Vault::JwtOidc::oidcFormPostCallback(const Parameters &parameters) const {
+  return HttpConsumer::post(client_, getUrl(Path{"oidc/callback"}), parameters);
 }

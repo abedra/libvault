@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Kubernetes::configure(const Parameters &parameters) {
@@ -32,5 +33,10 @@ Vault::Kubernetes::login(const Parameters &parameters) {
 }
 
 Vault::Url Vault::Kubernetes::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/kubernetes/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::Kubernetes::updateRole(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"role/" + name}), parameters);
 }

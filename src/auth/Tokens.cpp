@@ -104,3 +104,8 @@ Tokens::createWrappedToken(const Parameters &parameters, const TTL &ttl) {
 }
 
 } // namespace Vault
+
+std::optional<std::string>
+Vault::Tokens::revokeOAuth(const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"revoke-oauth"}), parameters);
+}

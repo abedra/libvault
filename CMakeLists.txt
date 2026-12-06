@@ -64,6 +64,7 @@ add_library(
   src/auth/OCI.cpp
   src/auth/Okta.cpp
   src/auth/Radius.cpp
+  src/auth/Saml.cpp
   src/auth/Tls.cpp
   src/auth/UserPass.cpp
   src/auth/strategies/AppRoleStrategy.cpp
@@ -284,6 +285,7 @@ if(LIBVAULT_BUILD_TESTS)
       libvault_integration_test
       test/integration/TestHelpers.h
       test/integration/AppRoleTests.cpp
+      test/integration/AuthAdditionsTests.cpp
       test/integration/engines/KeyValueTests.cpp
       test/integration/AuthenticationStrategies.cpp
       test/integration/engines/TransitTests.cpp

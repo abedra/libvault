@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Kerberos::configure(const Parameters &parameters) {
@@ -48,5 +49,5 @@ Vault::Kerberos::login(const Parameters &parameters) {
 }
 
 Vault::Url Vault::Kerberos::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/kerberos/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
 }

@@ -154,23 +154,32 @@ Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
 |-------------------|-------------|--------------------|
 | AliCloud          | Yes         | No                 |
 | AppRole           | Yes         | Yes                |
-| AWS               | Yes         | No                 |
+| AWS               | Yes         | Partial            |
 | Azure             | Yes         | No                 |
 | Cloud Foundry     | Yes         | No                 |
-| GitHub            | Yes         | No                 |
+| GitHub            | Yes         | Partial            |
 | Google Cloud      | Yes         | No                 |
 | JWT/OIDC          | Yes         | No                 |
 | Kerberos          | Yes         | No                 |
 | Kubernetes        | Yes         | No                 |
 | LDAP              | Yes         | No                 |
-| OCI               | Yes         | No                 |
-| Okta              | Yes         | No                 |
-| RADIUS            | Yes         | No                 |
-| TLS Certificate   | Yes         | No                 |
+| OCI               | Yes         | Partial            |
+| Okta              | Yes         | Partial            |
+| RADIUS            | Yes         | Partial            |
+| SAML              | Yes         | No*                |
+| TLS Certificate   | Yes         | Partial            |
 | Tokens            | Yes         | Yes                |
-| Username/Password | Yes         | No                 |
+| Username/Password | Yes         | Yes                |
 
 \* Requires an enterprise license and cannot be integration tested
+
+Every auth method class, and the AppRole, JWT, LDAP and TLS login
+strategies, take an optional `Vault::Path` for a method enabled somewhere
+other than its default path:
+
+```cpp
+Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
+```
 
 | System Backend              | Implemented | Integration Tested |
 |-----------------------------|-------------|--------------------|

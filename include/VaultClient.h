@@ -672,30 +672,36 @@ private:
 class LIBVAULT_API LdapStrategy : public AuthenticationStrategy {
 public:
   LdapStrategy(std::string username, std::string password);
+  LdapStrategy(std::string username, std::string password, Path mount);
 
   std::optional<AuthenticationResponse>
   authenticate(const Client &client) override;
 
 private:
-  static Url getUrl(const Client &client, const Path &username);
+  [[nodiscard]] Url getUrl(const Client &client, const Path &username) const;
 
   std::string username_;
   std::string password_;
+  Path mount_;
 };
 
 class LIBVAULT_API TlsStrategy : public AuthenticationStrategy {
 public:
   explicit TlsStrategy(Certificate cert, Certificate key)
-      : cert_(std::move(cert)), key_(std::move(key)) {}
+      : cert_(std::move(cert)), key_(std::move(key)), mount_(Path{"cert"}) {}
+  TlsStrategy(Certificate cert, Certificate key, Path mount)
+      : cert_(std::move(cert)), key_(std::move(key)), mount_(std::move(mount)) {
+  }
 
   std::optional<AuthenticationResponse>
   authenticate(const Client &client) override;
 
 private:
-  static Url getUrl(const Client &client);
+  [[nodiscard]] Url getUrl(const Client &client) const;
 
   Certificate cert_;
   Certificate key_;
+  Path mount_;
 };
 
 class LIBVAULT_API JwtStrategy : public AuthenticationStrategy {
@@ -720,7 +726,9 @@ private:
 
 class Ldap {
 public:
-  explicit Ldap(const Client &client) : client_(client) {}
+  explicit Ldap(const Client &client) : client_(client), mount_(Path{"ldap"}) {}
+  Ldap(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -741,10 +749,13 @@ public:
   std::optional<std::string> login(const Path &path,
                                    const Parameters &parameters);
 
+  std::optional<std::string> rotateRoot();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class KeyValue {
@@ -937,9 +948,16 @@ public:
                           const Parameters &parameters) const;
   [[nodiscard]] std::optional<std::string>
   customSecretId(const Path &roleName, const Parameters &parameters) const;
-  [[nodiscard]] std::optional<std::string> tidy(const Path &roleName) const;
+  // Tidies secret IDs and their accessors for every role on the mount.
+  [[nodiscard]] std::optional<std::string> tidySecretIds() const;
+  [[deprecated("posted to role/:name/secret-id, creating a secret ID; use "
+               "tidySecretIds")]] [[nodiscard]] std::optional<std::string>
+  tidy(const Path &roleName) const;
+
+  std::optional<std::string> readLocalSecretIds(const Path &name) const;
 
 private:
+  static Path propertyPath(const Path &roleName, const Path &propertyName);
   [[nodiscard]] Url getUrl(const Path &path) const;
 
   const Client &client_;
@@ -2389,7 +2407,10 @@ class AliCloud {
 public:
   class Auth {
   public:
-    explicit Auth(const Client &client) : client_(client) {}
+    explicit Auth(const Client &client)
+        : client_(client), mount_(Path{"alicloud"}) {}
+    Auth(const Client &client, Path mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> createRole(const Path &path,
                                           const Parameters &parameters);
@@ -2398,10 +2419,14 @@ public:
     std::optional<std::string> deleteRole(const Path &path);
     std::optional<std::string> login(const Parameters &parameters);
 
+    std::optional<std::string> updateRole(const Path &name,
+                                          const Parameters &parameters);
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    Path mount_;
   };
 
   class Secrets {
@@ -2434,7 +2459,10 @@ class AWS {
 public:
   class Auth {
   public:
-    explicit Auth(const Client &client) : client_(client) {}
+    explicit Auth(const Client &client)
+        : client_(client), mount_(Path{"aws"}) {}
+    Auth(const Client &client, Path mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> readConfig();
@@ -2453,14 +2481,21 @@ public:
     std::optional<std::string> readSTSRole(const Path &path);
     std::optional<std::string> listSTSRoles();
     std::optional<std::string> deleteSTSRole(const Path &path);
+    [[deprecated("use configureIdentityAccessListTidy")]]
     std::optional<std::string>
     configureIdentityWhitelistTidy(const Parameters &parameters);
+    [[deprecated("use readIdentityAccessListTidy")]]
     std::optional<std::string> readIdentityWhitelistTidy();
+    [[deprecated("use deleteIdentityAccessListTidy")]]
     std::optional<std::string> deleteIdentityWhitelistTidy();
+    [[deprecated("use configureRoleTagDenyListTidy")]]
     std::optional<std::string>
     configureRoleTagBlacklistTidy(const Parameters &parameters);
+    [[deprecated("use readRoleTagDenyListTidy")]]
     std::optional<std::string> readRoleTagBlacklistTidy();
+    [[deprecated("use deleteRoleTagDenyListTidy")]]
     std::optional<std::string> deleteRoleTagBlacklistTidy();
+    [[deprecated("use createRole")]]
     std::optional<std::string> crateRole(const Path &path,
                                          const Parameters &parameters);
     std::optional<std::string> readRole(const Path &path);
@@ -2469,22 +2504,56 @@ public:
     std::optional<std::string> createRoleTags(const Path &path,
                                               const Parameters &parameters);
     std::optional<std::string> login(const Parameters &parameters);
+    [[deprecated("use denyRoleTag")]]
     std::optional<std::string> blacklistRoleTag(const Path &path,
                                                 const Parameters &parameters);
+    [[deprecated("use readRoleTagDenyList")]]
     std::optional<std::string> readRoleTagBlacklist(const Path &path);
+    [[deprecated("use listRoleTagDenyList")]]
     std::optional<std::string> listBlacklistTags();
+    [[deprecated("use deleteRoleTagDenyList")]]
     std::optional<std::string> deleteBlacklistTags(const Path &path);
+    [[deprecated("use tidyRoleTagDenyList")]]
     std::optional<std::string> tidyBlacklistTags(const Parameters &parameters);
+    [[deprecated("use readIdentityAccessList")]]
     std::optional<std::string> readIdentityWhitelist(const Path &path);
+    [[deprecated("use listIdentityAccessList")]]
     std::optional<std::string> listIdentityWhitelist();
+    [[deprecated("use deleteIdentityAccessList")]]
     std::optional<std::string> deleteIdentityWhitelist(const Path &path);
+    [[deprecated("use tidyIdentityAccessList")]]
     std::optional<std::string>
     tidyIdentityWhitelist(const Parameters &parameters);
+
+    std::optional<std::string> createRole(const Path &name,
+                                          const Parameters &parameters);
+    std::optional<std::string> updateRole(const Path &name,
+                                          const Parameters &parameters);
+    std::optional<std::string>
+    configureIdentityAccessListTidy(const Parameters &parameters);
+    std::optional<std::string> readIdentityAccessListTidy();
+    std::optional<std::string> deleteIdentityAccessListTidy();
+    std::optional<std::string>
+    configureRoleTagDenyListTidy(const Parameters &parameters);
+    std::optional<std::string> readRoleTagDenyListTidy();
+    std::optional<std::string> deleteRoleTagDenyListTidy();
+    std::optional<std::string> denyRoleTag(const Path &tag);
+    std::optional<std::string> readRoleTagDenyList(const Path &tag);
+    std::optional<std::string> listRoleTagDenyList();
+    std::optional<std::string> deleteRoleTagDenyList(const Path &tag);
+    std::optional<std::string>
+    tidyRoleTagDenyList(const Parameters &parameters);
+    std::optional<std::string> readIdentityAccessList(const Path &instance);
+    std::optional<std::string> listIdentityAccessList();
+    std::optional<std::string> deleteIdentityAccessList(const Path &instance);
+    std::optional<std::string>
+    tidyIdentityAccessList(const Parameters &parameters);
 
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    Path mount_;
   };
 
   class Secrets {
@@ -2532,7 +2601,10 @@ class Azure {
 public:
   class Auth {
   public:
-    explicit Auth(const Client &client) : client_(client) {}
+    explicit Auth(const Client &client)
+        : client_(client), mount_(Path{"azure"}) {}
+    Auth(const Client &client, Path mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> readConfig();
@@ -2544,10 +2616,15 @@ public:
     std::optional<std::string> deleteRole(const Path &path);
     std::optional<std::string> login(const Parameters &parameters);
 
+    std::optional<std::string> updateRole(const Path &name,
+                                          const Parameters &parameters);
+    std::optional<std::string> rotateRoot();
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    Path mount_;
   };
 
   class Secrets {
@@ -2624,7 +2701,10 @@ class GoogleCloud {
 public:
   class Auth {
   public:
-    explicit Auth(const Client &client) : client_(client) {}
+    explicit Auth(const Client &client)
+        : client_(client), mount_(Path{"gcp"}) {}
+    Auth(const Client &client, Path mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> readConfig();
@@ -2639,10 +2719,15 @@ public:
     std::optional<std::string> deleteRole(const Path &path);
     std::optional<std::string> login(const Parameters &parameters);
 
+    std::optional<std::string> updateRole(const Path &name,
+                                          const Parameters &parameters);
+    std::optional<std::string> rotateRoot();
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    Path mount_;
   };
 
   class Secrets {
@@ -3359,7 +3444,10 @@ private:
 
 class CloudFoundry {
 public:
-  explicit CloudFoundry(const Client &client) : client_(client) {}
+  explicit CloudFoundry(const Client &client)
+      : client_(client), mount_(Path{"cf"}) {}
+  CloudFoundry(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3371,15 +3459,22 @@ public:
   std::optional<std::string> listRoles();
   std::optional<std::string> login(const Parameters &parameters);
 
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class GitHub {
 public:
-  explicit GitHub(const Client &client) : client_(client) {}
+  explicit GitHub(const Client &client)
+      : client_(client), mount_(Path{"github"}) {}
+  GitHub(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3391,10 +3486,16 @@ public:
   std::optional<std::string> readUserMapping(const Path &path);
   std::optional<std::string> login(const Parameters &parameters);
 
+  std::optional<std::string> listTeamMappings();
+  std::optional<std::string> deleteTeamMapping(const Path &team);
+  std::optional<std::string> listUserMappings();
+  std::optional<std::string> deleteUserMapping(const Path &user);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class JwtOidc {
@@ -3413,9 +3514,18 @@ public:
   std::optional<std::string> deleteRole(const Path &path) const;
   [[nodiscard]] std::optional<std::string>
   oidcAuthorizationUrlRequest(const Parameters &parameters) const;
-  [[nodiscard]] std::optional<std::string> oidcCallback() const;
+  [[deprecated("the callback needs state, code and client_nonce: use "
+               "oidcCallback(query)")]] [[nodiscard]] std::optional<std::string>
+  oidcCallback() const;
   [[nodiscard]] std::optional<std::string>
   jwtLogin(const Parameters &parameters) const;
+
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters) const;
+  // Takes state, code and client_nonce as query parameters.
+  std::optional<std::string> oidcCallback(const Parameters &query) const;
+  std::optional<std::string>
+  oidcFormPostCallback(const Parameters &parameters) const;
 
 private:
   [[nodiscard]] Url getUrl(const Path &path) const;
@@ -3426,7 +3536,10 @@ private:
 
 class Kerberos {
 public:
-  explicit Kerberos(const Client &client) : client_(client) {}
+  explicit Kerberos(const Client &client)
+      : client_(client), mount_(Path{"kerberos"}) {}
+  Kerberos(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3445,11 +3558,15 @@ private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class Kubernetes {
 public:
-  explicit Kubernetes(const Client &client) : client_(client) {}
+  explicit Kubernetes(const Client &client)
+      : client_(client), mount_(Path{"kubernetes"}) {}
+  Kubernetes(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3460,15 +3577,21 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> login(const Parameters &parameters);
 
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class OCI {
 public:
-  explicit OCI(const Client &client) : client_(client) {}
+  explicit OCI(const Client &client) : client_(client), mount_(Path{"oci"}) {}
+  OCI(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3480,15 +3603,22 @@ public:
   std::optional<std::string> login(const Path &path,
                                    const Parameters &parameters);
 
+  std::optional<std::string> deleteConfig();
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class Okta {
 public:
-  explicit Okta(const Client &client) : client_(client) {}
+  explicit Okta(const Client &client) : client_(client), mount_(Path{"okta"}) {}
+  Okta(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -3505,15 +3635,26 @@ public:
   std::optional<std::string> login(const Path &path,
                                    const Parameters &parameters);
 
+  std::optional<std::string> updateUser(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateGroup(const Path &name,
+                                         const Parameters &parameters);
+  // Reads the number to match for an Okta Verify push challenge.
+  std::optional<std::string> verify(const Path &nonce);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class Radius {
 public:
-  explicit Radius(const Client &client) : client_(client) {}
+  explicit Radius(const Client &client)
+      : client_(client), mount_(Path{"radius"}) {}
+  Radius(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> registerUser(const Path &path,
@@ -3523,15 +3664,22 @@ public:
   std::optional<std::string> listUsers();
   std::optional<std::string> login(const Parameters &parameters);
 
+  std::optional<std::string> readConfig();
+  std::optional<std::string> updateUser(const Path &name,
+                                        const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
 };
 
 class Tls {
 public:
-  explicit Tls(const Client &client) : client_(client) {}
+  explicit Tls(const Client &client) : client_(client), mount_(Path{"cert"}) {}
+  Tls(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   [[nodiscard]] std::optional<std::string>
   createRole(const Path &path, const Parameters &parameters) const;
@@ -3547,15 +3695,24 @@ public:
   [[nodiscard]] std::optional<std::string>
   login(const Parameters &parameters) const;
 
+  std::optional<std::string> readConfig();
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> listCrls();
+
 private:
   [[nodiscard]] Url getUrl(const Path &path) const;
 
   const Client &client_;
+  Path mount_;
 };
 
 class UserPass {
 public:
-  explicit UserPass(const Client &client) : client_(client) {}
+  explicit UserPass(const Client &client)
+      : client_(client), mount_(Path{"userpass"}) {}
+  UserPass(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> createUser(const Path &path,
                                         const Parameters &parameters);
@@ -3575,6 +3732,35 @@ private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  Path mount_;
+};
+
+// The SAML auth method (Vault Enterprise).
+class Saml {
+public:
+  explicit Saml(const Client &client) : client_(client), mount_(Path{"saml"}) {}
+  Saml(const Client &client, Path mount)
+      : client_(client), mount_(std::move(mount)) {}
+
+  std::optional<std::string> configure(const Parameters &parameters);
+  std::optional<std::string> readConfig();
+  std::optional<std::string> createRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> readRole(const Path &name);
+  std::optional<std::string> listRoles();
+  std::optional<std::string> deleteRole(const Path &name);
+  // Starts a login: returns the IdP's SSO URL and a token poll id.
+  std::optional<std::string> ssoServiceUrl(const Parameters &parameters);
+  // Finishes a login: exchanges the poll id and verifier for a Vault token.
+  std::optional<std::string> token(const Parameters &parameters);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+  Path mount_;
 };
 
 class Tokens {
@@ -3605,6 +3791,9 @@ public:
                                              const Parameters &parameters);
   std::optional<std::string> deleteTokenRole(const Path &path);
   std::optional<std::string> tidyTokens();
+
+  // Vault Enterprise.
+  std::optional<std::string> revokeOAuth(const Parameters &parameters);
 
 private:
   Url getUrl(const Path &path);

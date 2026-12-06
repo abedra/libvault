@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::GitHub::configure(const Parameters &parameters) {
@@ -34,5 +35,21 @@ std::optional<std::string> Vault::GitHub::login(const Parameters &parameters) {
 }
 
 Vault::Url Vault::GitHub::getUrl(const Path &path) {
-  return client_.getUrl("/v1/auth/github/", path);
+  return client_.getUrl(helpers::auth_mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::GitHub::listTeamMappings() {
+  return HttpConsumer::list(client_, getUrl(Path{"map/teams"}));
+}
+
+std::optional<std::string> Vault::GitHub::deleteTeamMapping(const Path &team) {
+  return HttpConsumer::del(client_, getUrl(Path{"map/teams/" + team}));
+}
+
+std::optional<std::string> Vault::GitHub::listUserMappings() {
+  return HttpConsumer::list(client_, getUrl(Path{"map/users"}));
+}
+
+std::optional<std::string> Vault::GitHub::deleteUserMapping(const Path &user) {
+  return HttpConsumer::del(client_, getUrl(Path{"map/users/" + user}));
 }
