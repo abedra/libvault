@@ -105,9 +105,11 @@ of how to use it.
 ## Feature Support
 
 The following tables show support for each of the secret backends, auth
-methods, and system endpoints. Because the surface area is so large, endpoints
-are implemented as needed. Pull requests are welcome. Feel free to file an
-issue or submit a pull request for additional support.
+methods, and system endpoints. Together they cover Vault's documented HTTP
+API, and the unit tests check every endpoint's method and URL against Vault's
+API documentation. The "Integration Tested" column shows which ones also run
+against a real Vault server: "Partial" means some of the endpoints do. Feel
+free to file an issue or submit a pull request if you find something missing.
 
 | Secret Backend   | Implemented | Integration Tested |
 |------------------|-------------|--------------------|
@@ -147,7 +149,12 @@ issue or submit a pull request for additional support.
 | Transform        | Yes         | No*                |
 | Transit          | Yes         | Partial            |
 
-\* Requires an enterprise license and cannot be integration tested
+The database rows (Cassandra through Redshift) all use `Vault::Database`, which
+works with any database plugin, including ones not listed such as Redis and
+Snowflake.
+
+\* Requires Vault Enterprise, so the open-source dev server can't test it. See
+[Vault Enterprise tests](#vault-enterprise-tests).
 
 Every secrets engine class takes an optional `Vault::SecretMount` for engines
 mounted somewhere other than their default path:
@@ -159,7 +166,7 @@ Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
 | Auth Method       | Implemented | Integration Tested |
 |-------------------|-------------|--------------------|
 | AliCloud          | Yes         | No                 |
-| AppRole           | Yes         | Yes                |
+| AppRole           | Yes         | Partial            |
 | AWS               | Yes         | Partial            |
 | Azure             | Yes         | No                 |
 | Cloud Foundry     | Yes         | No                 |
@@ -175,9 +182,10 @@ Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
 | SAML              | Yes         | No*                |
 | TLS Certificate   | Yes         | Partial            |
 | Tokens            | Yes         | Yes                |
-| Username/Password | Yes         | Yes                |
+| Username/Password | Yes         | Partial            |
 
-\* Requires an enterprise license and cannot be integration tested
+\* Requires Vault Enterprise, so the open-source dev server can't test it. See
+[Vault Enterprise tests](#vault-enterprise-tests).
 
 Every auth method class, and the AppRole, JWT, LDAP and TLS login
 strategies, take an optional `Vault::Path` for a method enabled somewhere
@@ -199,37 +207,37 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/capabilities-accessor  | Yes         | No                 |
 | /sys/capabilities-self      | Yes         | No                 |
 | /sys/config/auditing        | Yes         | No                 |
-| /sys/config/control-group   | Yes         | No                 |
+| /sys/config/control-group   | Yes         | No*                |
 | /sys/config/cors            | Yes         | No                 |
 | /sys/config/state           | Yes         | No                 |
-| /sys/config/ui              | Yes         | No                 |
-| /sys/control-group          | Yes         | No                 |
+| /sys/config/ui              | Yes         | Partial            |
+| /sys/control-group          | Yes         | No*                |
 | /sys/host-info              | Yes         | No                 |
 | /sys/init                   | Yes         | No                 |
-| /sys/internal/counters      | Yes         | No                 |
+| /sys/internal/counters      | Yes         | Partial            |
 | /sys/plugins/reload/backend | Yes         | No                 |
 | /sys/internal/ui/mounts     | Yes         | No                 |
 | /sys/key-status             | Yes         | No                 |
 | /sys/leases                 | Yes         | No                 |
-| /sys/license                | Yes         | No                 |
+| /sys/license                | Deprecated  | No                 |
 | /sys/metrics                | Yes         | No                 |
-| /sys/mounts                 | Yes         | No                 |
+| /sys/mounts                 | Yes         | Partial            |
 | /sys/remount                | Yes         | No                 |
 | /sys/rotate                 | Yes         | No                 |
 | /sys/seal                   | Yes         | No                 |
 | /sys/seal-status            | Yes         | No                 |
 | /sys/step-down              | Yes         | No                 |
 | /sys/unseal                 | Yes         | No                 |
-| /sys/mfa                    | Yes         | No                 |
+| /sys/mfa                    | Yes         | No*                |
 | /sys/namespaces             | Yes         | No*                |
 | /sys/generate-root          | Yes         | No                 |
 | /sys/internal/specs/openapi | Yes         | No                 |
-| /sys/plugins/catalog        | Yes         | No                 |
+| /sys/plugins/catalog        | Yes         | Partial            |
 | /sys/policy                 | Yes         | No                 |
 | /sys/policies               | Yes         | No*                |
 | /sys/pprof                  | Yes         | No                 |
 | /sys/raw                    | Yes         | No                 |
-| /sys/sealwrap/rewrap        | Yes         | No                 |
+| /sys/sealwrap/rewrap        | Yes         | No*                |
 | /sys/tools                  | Yes         | No                 |
 | /sys/rekey                  | Yes         | Partial            |
 | /sys/rekey-recovery-key     | Yes         | No                 |
@@ -251,7 +259,7 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/sync                   | Yes         | No*                |
 | /sys/version-history        | Yes         | Yes                |
 | /sys/monitor                | Yes         | Yes                |
-| /sys/activation-flags       | Yes         | No*                |
+| /sys/activation-flags       | Yes         | Partial*           |
 | /sys/config/group-policy-application | Yes | No*               |
 | /sys/config/oauth-resource-server | Yes   | No*                |
 | /sys/oauth-resource-server  | Yes         | No*                |
@@ -272,7 +280,12 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/utilization-report     | Yes         | No*                |
 | /sys/well-known             | Yes         | No                 |
 
-\* Requires an enterprise license and cannot be integration tested
+\* Requires Vault Enterprise in whole or in part (for example, RGP and EGP
+policies, or lease count quotas), so the open-source dev server can't test it.
+See [Vault Enterprise tests](#vault-enterprise-tests).
+
+`/sys/license` was removed in Vault 1.11. `Sys::License::read` and `install`
+are deprecated and will be removed in libvault 1.0; use `/sys/license/status`.
 
 ## Compile and Install
 
