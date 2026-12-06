@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(
   vault
-  VERSION 0.64.0
+  VERSION 0.65.0
   DESCRIPTION "Vault library for C++"
   LANGUAGES CXX)
 
@@ -182,7 +182,7 @@ endif()
 target_link_libraries(vault PUBLIC CURL::libcurl)
 
 # While libvault is 0.x, a minor release may break the ABI, so the minor
-# version is part of the soname (libvault.so.0.64).
+# version is part of the soname (libvault.so.0.65).
 set_target_properties(
   vault
   PROPERTIES VERSION ${PROJECT_VERSION}

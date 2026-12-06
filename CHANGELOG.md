@@ -6,8 +6,14 @@ history.
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-06
+
 ### Breaking
 
+- The ABI changes: `HttpClient` has new virtual functions, and the secrets
+  engine and auth method classes and the LDAP and TLS strategies hold their
+  mount. The soname is now `libvault.so.0.65`, so programs built against an
+  earlier release must be rebuilt.
 - `KeyValue::create` and `update` on a KV v1 mount sent the secret wrapped in
   `{"data": ...}`, so Vault stored a single key named `data` holding it. They
   now send the secret as the body, as KV v1 expects. Secrets libvault wrote to
@@ -275,5 +281,6 @@ without the argument, and the old forms will be removed in a future release.
   healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.
 
-[Unreleased]: https://github.com/abedra/libvault/compare/0.64.0...HEAD
+[Unreleased]: https://github.com/abedra/libvault/compare/0.65.0...HEAD
+[0.65.0]: https://github.com/abedra/libvault/compare/0.64.0...0.65.0
 [0.64.0]: https://github.com/abedra/libvault/compare/0.63.0...0.64.0
