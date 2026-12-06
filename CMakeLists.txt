@@ -287,6 +287,8 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/AppRoleTests.cpp
       test/integration/AuthAdditionsTests.cpp
       test/integration/AuthCoverageTests.cpp
+      test/integration/TlsTests.cpp
+      test/integration/LdapTests.cpp
       test/integration/engines/KeyValueTests.cpp
       test/integration/AuthenticationStrategies.cpp
       test/integration/engines/TransitTests.cpp

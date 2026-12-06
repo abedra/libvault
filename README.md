@@ -175,12 +175,12 @@ Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
 | JWT/OIDC          | Yes         | Partial            |
 | Kerberos          | Yes         | Partial            |
 | Kubernetes        | Yes         | Partial            |
-| LDAP              | Yes         | Partial            |
+| LDAP              | Yes         | Yes                |
 | OCI               | Yes         | Partial            |
 | Okta              | Yes         | Partial            |
 | RADIUS            | Yes         | Partial            |
 | SAML              | Yes         | No*                |
-| TLS Certificate   | Yes         | Partial            |
+| TLS Certificate   | Yes         | Yes                |
 | Tokens            | Yes         | Yes                |
 | Username/Password | Yes         | Yes                |
 
@@ -352,7 +352,8 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
 The integration tests need a running, configured instance of Vault, plus the
-Postgres and RabbitMQ services the tests use.
+services the tests use: Postgres, RabbitMQ, OpenLDAP, and a second Vault that
+serves TLS on port 8220 for the TLS client tests.
 
 ### Vault Setup
 

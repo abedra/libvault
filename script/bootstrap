@@ -56,8 +56,14 @@ vault write auth/approle/role/client policies="example"
 ROLE_ID=$(vault read -field=role_id auth/approle/role/client/role-id)
 SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/client/secret-id)
 
+# The TLS server's CA, so that the tests can verify its certificate.
+mkdir -p build
+docker compose -f docker/docker-compose.yml cp \
+  vault-tls:/vault/file/vault-ca.pem build/vault-tls-ca.pem
+
 cat > .env <<ENV
 export VAULT_ROOT_TOKEN=$TOKEN
+export VAULT_TLS_CA=$(pwd)/build/vault-tls-ca.pem
 export APPROLE_ROLE_ID=$ROLE_ID
 export APPROLE_SECRET_ID=$SECRET_ID
 ENV

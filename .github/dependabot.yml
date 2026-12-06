@@ -9,3 +9,8 @@ updates:
     directory: "/docker"
     schedule:
       interval: "monthly"
+
+  - package-ecosystem: "docker"
+    directory: "/docker/openldap"
+    schedule:
+      interval: "monthly"

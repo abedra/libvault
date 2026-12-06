@@ -47,6 +47,39 @@ services:
       retries: 30
     networks:
       - integration
+  # A second dev server that listens with TLS, for the TLS client settings and
+  # certificate login. It makes its own CA in /vault/file; script/bootstrap
+  # copies the CA out for the tests.
+  vault-tls:
+    image: hashicorp/vault:2.2.2
+    command: >
+      server -dev -dev-tls -dev-tls-cert-dir=/vault/file
+      -dev-listen-address=0.0.0.0:8200
+    ports:
+      - "8220:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: "vault-plaintext-root-token"
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=https://127.0.0.1:8200",
+             "-ca-cert=/vault/file/vault-ca.pem"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - integration
+  # A directory for LDAP login and the OpenLDAP secrets engine. The tests
+  # create the entries they need through Vault.
+  openldap:
+    build: openldap
+    healthcheck:
+      test: ["CMD", "ldapsearch", "-x", "-H", "ldap://localhost",
+             "-b", "dc=libvault,dc=test", "-D", "cn=admin,dc=libvault,dc=test",
+             "-w", "admin"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - integration
   # Vault Enterprise, for the tests that need it. Starts only when asked for:
   #   VAULT_LICENSE=... docker compose --profile enterprise up -d --wait
   vault-enterprise:

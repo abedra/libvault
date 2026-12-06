@@ -18,9 +18,14 @@ history.
   1.0: Vault has deprecated `gcp/token/:roleset` and `gcp/key/:roleset` but
   still serves them. They will be removed after Vault removes the endpoints.
   `UPGRADING.md` lists them under "Methods that stay".
-- The integration tests cover far more of the API: 88 test cases, up from 38,
+- The integration tests cover far more of the API: 97 test cases, up from 38,
   run against the dev server, including JWT login with Vault's own identity
-  tokens, database static roles, lease management and Transit key import. The
+  tokens, database static roles, lease management and Transit key import.
+  New docker compose services add an OpenLDAP directory, for LDAP auth,
+  `LdapStrategy` and the OpenLDAP engine's static roles, library sets and
+  root rotation, and a TLS-serving Vault, for certificate login with
+  `TlsStrategy` and the client's CA bundle, verification, key exchange group
+  and timeout settings. The
   unit tests now check the method and URL of every endpoint, including the
   classes that predate the endpoint tables.
 
