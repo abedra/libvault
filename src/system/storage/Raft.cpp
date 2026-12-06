@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Query.h"
 
 std::optional<std::string>
 Vault::Sys::Raft::join(const Parameters &parameters) {
@@ -81,6 +82,31 @@ Vault::Sys::Raft::loadAutoSnapshot(const Path &name,
                                    const Parameters &parameters) {
   return HttpConsumer::post(
       client_, getUrl(Path{"snapshot-auto/snapshot-load/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::Sys::Raft::loadSnapshot(const std::string &snapshot) {
+  return HttpConsumer::postRaw(client_, getUrl(Path{"snapshot-load"}),
+                               snapshot);
+}
+
+std::optional<std::string> Vault::Sys::Raft::listLoadedSnapshots() {
+  return HttpConsumer::list(client_, getUrl(Path{"snapshot-load"}));
+}
+
+std::optional<std::string>
+Vault::Sys::Raft::readLoadedSnapshot(const Path &id) {
+  return HttpConsumer::get(client_, getUrl(Path{"snapshot-load/" + id}));
+}
+
+std::optional<std::string> Vault::Sys::Raft::unloadSnapshot(const Path &id) {
+  return HttpConsumer::del(client_, getUrl(Path{"snapshot-load/" + id}));
+}
+
+std::optional<std::string>
+Vault::Sys::Raft::unloadSnapshot(const Path &id, const Parameters &query) {
+  return HttpConsumer::del(
+      client_, helpers::with_query(getUrl(Path{"snapshot-load/" + id}), query));
 }
 
 Vault::Url Vault::Sys::Raft::getUrl(const Path &path) {

@@ -8,11 +8,12 @@ history.
 
 ### Added
 
-- The rest of the `/sys` API, apart from `/sys/monitor`, which streams:
+- The rest of the `/sys` API:
   - `Sys::Rekey` and `Sys::RekeyRecoveryKey` (`/sys/rekey`,
     `/sys/rekey-recovery-key`).
-  - `Sys::Raft` (`/sys/storage/raft`), including autopilot and automated
-    snapshots. Snapshots are returned and restored as binary strings.
+  - `Sys::Raft` (`/sys/storage/raft`), including autopilot, automated
+    snapshots and loaded snapshots. Snapshots are returned and taken as
+    binary strings.
   - `Sys::Replication`, with `Replication::Dr` and `Replication::Performance`.
   - `Sys::Quotas` (rate limit and lease count quotas, `/sys/quotas/config`).
   - `Sys::Loggers`, `Sys::LockedUsers`, `Sys::PluginRuntimes`,
@@ -22,13 +23,34 @@ history.
     `activityCumulative`, `exportActivity`) and its configuration.
   - `Sys::haStatus`, `versionHistory`, `sealBackendStatus`,
     `inFlightRequests`, `experiments`, `resultantAcl` and `reload`.
-- `HttpClient::patch` and a `HttpClient::del` that sends a body, with matching
-  `HttpConsumer::patch` and `HttpConsumer::del`, and `HttpConsumer::postRaw`
-  for bodies that are not JSON. These are new virtual functions, so
-  `HttpClient`'s ABI changes.
+  - `Sys::monitor`, which streams Vault's log to a callback until the
+    callback returns false.
+  - `Sys::GenerateRecoveryToken`, `Sys::PluginPins`,
+    `Sys::Policies::Rotation`, `Sys::CustomMessages`, `Sys::DefaultAuth` and
+    `Sys::OAuthResourceServer`.
+  - `Sys::License::status` (`/sys/license/status`).
+  - `Sys::reloadPlugin(type, name, parameters)`, `decodeToken`,
+    `readRotationConfiguration`, `configureRotation`, `rotationOrphans`,
+    `utilizationReport`, `listWellKnown`, `readWellKnown`,
+    `activationFlags`, `activateFeature`, `readGroupPolicyApplication`,
+    `configureGroupPolicyApplication`, and the `ui*` reads of
+    `/sys/internal/ui`.
+  - `Sys::Plugins::read` and `del` take a version as a query parameter, and
+    `Sys::UI::read` takes `multivalue`.
+- `HttpClient::patch`, a `HttpClient::del` that sends a body, and
+  `HttpClient::stream` for responses read as they arrive, with matching
+  `HttpConsumer` functions, and `HttpConsumer::postRaw` for bodies that are
+  not JSON. These are new virtual functions, so `HttpClient`'s ABI changes.
+
+### Deprecated
+
+- `Sys::License::read` and `install`: Vault removed `/sys/license` in 1.11.
+  Use `status`.
 
 ### Fixed
 
+- `Sys::Plugins::list(type)` sent a GET, which Vault answers with 405. It now
+  sends a LIST.
 - Request bodies are sent with an explicit length, so a body holding NUL
   bytes is no longer cut short.
 - `Identity::IdentityTokens::listNamedKeys` sent a DELETE to

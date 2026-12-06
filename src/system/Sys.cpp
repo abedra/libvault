@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Query.h"
 #include <iostream>
 
 std::optional<std::string> Vault::Sys::health() {
@@ -150,6 +151,101 @@ std::optional<std::string> Vault::Sys::resultantAcl() {
 std::optional<std::string> Vault::Sys::reload(const Path &subsystem) {
   return HttpConsumer::post(client_, getUrl(Path{"config/reload/" + subsystem}),
                             Parameters{});
+}
+
+std::optional<std::string>
+Vault::Sys::reloadPlugin(const Path &type, const Path &name,
+                         const Parameters &parameters) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"plugins/reload/" + type + "/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::Sys::decodeToken(const Parameters &parameters) {
+  return HttpConsumer::unauthenticated_post(
+      client_, getUrl(Path{"decode-token"}), parameters);
+}
+
+std::optional<std::string> Vault::Sys::readRotationConfiguration() {
+  return HttpConsumer::get(client_, getUrl(Path{"rotate/config"}));
+}
+
+std::optional<std::string>
+Vault::Sys::configureRotation(const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"rotate/config"}), parameters);
+}
+
+std::optional<std::string> Vault::Sys::rotationOrphans() {
+  return HttpConsumer::get(client_, getUrl(Path{"rotation/orphans"}));
+}
+
+std::optional<std::string> Vault::Sys::utilizationReport() {
+  return HttpConsumer::get(client_, getUrl(Path{"utilization-report"}));
+}
+
+std::optional<std::string> Vault::Sys::listWellKnown() {
+  return HttpConsumer::list(client_, getUrl(Path{"well-known"}));
+}
+
+std::optional<std::string> Vault::Sys::readWellKnown(const Path &label) {
+  return HttpConsumer::get(client_, getUrl(Path{"well-known/" + label}));
+}
+
+// The docs call this unauthenticated, but Vault 2.2 answers 403 without a
+// token.
+std::optional<std::string> Vault::Sys::activationFlags() {
+  return HttpConsumer::get(client_, getUrl(Path{"activation-flags"}));
+}
+
+std::optional<std::string> Vault::Sys::activateFeature(const Path &feature) {
+  return HttpConsumer::put(
+      client_, getUrl(Path{"activation-flags/" + feature + "/activate"}),
+      Parameters{});
+}
+
+std::optional<std::string> Vault::Sys::readGroupPolicyApplication() {
+  return HttpConsumer::get(client_,
+                           getUrl(Path{"config/group-policy-application"}));
+}
+
+std::optional<std::string>
+Vault::Sys::configureGroupPolicyApplication(const Parameters &parameters) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"config/group-policy-application"}), parameters);
+}
+
+std::optional<std::string> Vault::Sys::uiAuthenticatedMessages() {
+  return HttpConsumer::get(client_,
+                           getUrl(Path{"internal/ui/authenticated-messages"}));
+}
+
+std::optional<std::string> Vault::Sys::uiUnauthenticatedMessages() {
+  return HttpConsumer::unauthenticated_get(
+      client_, getUrl(Path{"internal/ui/unauthenticated-messages"}));
+}
+
+std::optional<std::string> Vault::Sys::uiFeatureFlags() {
+  return HttpConsumer::unauthenticated_get(
+      client_, getUrl(Path{"internal/ui/feature-flags"}));
+}
+
+std::optional<std::string> Vault::Sys::uiNamespaces() {
+  return HttpConsumer::get(client_, getUrl(Path{"internal/ui/namespaces"}));
+}
+
+std::optional<std::string> Vault::Sys::uiDefaultAuthMethods() {
+  return HttpConsumer::get(client_,
+                           getUrl(Path{"internal/ui/default-auth-methods"}));
+}
+
+bool Vault::Sys::monitor(const StreamCallback &callback) {
+  return HttpConsumer::stream(client_, getUrl(Path{"monitor"}), callback);
+}
+
+bool Vault::Sys::monitor(const Parameters &query,
+                         const StreamCallback &callback) {
+  return HttpConsumer::stream(
+      client_, helpers::with_query(getUrl(Path{"monitor"}), query), callback);
 }
 
 Vault::Url Vault::Sys::getUrl(const Path &path) {

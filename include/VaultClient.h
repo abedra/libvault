@@ -161,6 +161,8 @@ using HttpErrorCallback = std::function<void(std::string)>;
 using ResponseErrorCallback = std::function<void(const HttpResponse &)>;
 using CurlSetupCallback = std::function<void(CURL *curl)>;
 using CurlHeaderCallback = std::function<curl_slist *(curl_slist *chunk)>;
+// Receives a streamed response a piece at a time. Return false to stop.
+using StreamCallback = std::function<bool(const std::string &chunk)>;
 using JsonProducer = std::function<std::string(const Parameters &parameters)>;
 using NoArgJsonProducer = std::function<std::string()>;
 
@@ -248,6 +250,13 @@ public:
         const std::string &value) const;
   [[nodiscard]] virtual std::optional<HttpResponse>
   list(const Url &url, const Token &token, const Namespace &ns) const;
+  // A GET whose response is passed to `callback` as it arrives, for endpoints
+  // that stream, such as /sys/monitor. Runs until the server ends the
+  // response or `callback` returns false, with no request timeout. A
+  // successful response's body goes to `callback`, not into the result.
+  [[nodiscard]] virtual std::optional<HttpResponse>
+  stream(const Url &url, const Token &token, const Namespace &ns,
+         const StreamCallback &callback) const;
 
   static bool is_success(std::optional<HttpResponse> response);
   void handleResponseError(const HttpResponse &value) const;
@@ -262,7 +271,8 @@ private:
                  const CurlSetupCallback &callback,
                  const CurlHeaderCallback &headerCallback,
                  const HttpErrorCallback &errorCallback,
-                 const std::string &contentType = "application/json") const;
+                 const std::string &contentType = "application/json",
+                 const StreamCallback *sink = nullptr) const;
 
   struct CurlWrapper final {
     explicit CurlWrapper(const Vault::HttpErrorCallback &errorCallback) {
@@ -302,20 +312,31 @@ private:
       curl_easy_setopt(curl_, option, value);
     }
 
-    [[nodiscard]] std::optional<Vault::HttpResponse> execute() const {
+    // Runs the request. With a `sink`, a successful response's body is passed
+    // to it as it arrives rather than collected.
+    [[nodiscard]] std::optional<Vault::HttpResponse>
+    execute(const Vault::StreamCallback *sink = nullptr) const {
       if (curl_ == nullptr) {
         errorCallback_("curl_easy_init failed");
         return std::nullopt;
       }
 
       std::string buffer;
+      StreamState state{curl_, sink, &buffer, false};
 
-      curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, writeCallback);
-      curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &buffer);
+      if (sink != nullptr) {
+        curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, streamCallback);
+        curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &state);
+      } else {
+        curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, writeCallback);
+        curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &buffer);
+      }
       curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, slist_);
 
       CURLcode res = curl_easy_perform(curl_);
-      if (res != CURLE_OK) {
+      // A sink that asks to stop ends the transfer with a write error.
+      const bool stopped = state.stopped && res == CURLE_WRITE_ERROR;
+      if (res != CURLE_OK && !stopped) {
         errorCallback_(curl_easy_strerror(res));
         return std::nullopt;
       }
@@ -342,6 +363,34 @@ private:
                                 void *userp) {
       ((std::string *)userp)->append((char *)contents, size * nmemb); // NOLINT
       return size * nmemb;
+    }
+
+    struct StreamState {
+      CURL *curl;
+      const Vault::StreamCallback *sink;
+      std::string *buffer;
+      bool stopped;
+    };
+
+    static size_t streamCallback(void *contents, size_t size, size_t nmemb,
+                                 void *userp) {
+      auto *state = static_cast<StreamState *>(userp);
+      const auto length = size * nmemb;
+      const auto *data = static_cast<const char *>(contents);
+
+      // An error response is collected as the body, as for any request.
+      long responseCode = 0;
+      curl_easy_getinfo(state->curl, CURLINFO_RESPONSE_CODE, &responseCode);
+      if (responseCode < 200 || responseCode >= 300) {
+        state->buffer->append(data, length);
+        return length;
+      }
+
+      if (!(*state->sink)(std::string(data, length))) {
+        state->stopped = true;
+        return 0;
+      }
+      return length;
     }
   };
 };
@@ -559,6 +608,10 @@ public:
   // raft snapshot.
   static std::optional<std::string>
   postRaw(const Client &client, const Url &url, const std::string &body);
+  // Streams a GET to `callback`; see HttpClient::stream. Returns whether the
+  // request succeeded.
+  static bool stream(const Client &client, const Url &url,
+                     const StreamCallback &callback);
   static std::optional<Vault::AuthenticationResponse>
   authenticate(const Client &client, const Url &url,
                const NoArgJsonProducer &jsonProducer);
@@ -873,6 +926,29 @@ public:
   std::optional<std::string> experiments();
   std::optional<std::string> resultantAcl();
   std::optional<std::string> reload(const Path &subsystem);
+  std::optional<std::string> reloadPlugin(const Path &type, const Path &name,
+                                          const Parameters &parameters);
+  std::optional<std::string> decodeToken(const Parameters &parameters);
+  std::optional<std::string> readRotationConfiguration();
+  std::optional<std::string> configureRotation(const Parameters &parameters);
+  std::optional<std::string> rotationOrphans();
+  std::optional<std::string> utilizationReport();
+  std::optional<std::string> listWellKnown();
+  std::optional<std::string> readWellKnown(const Path &label);
+  std::optional<std::string> activationFlags();
+  std::optional<std::string> activateFeature(const Path &feature);
+  std::optional<std::string> readGroupPolicyApplication();
+  std::optional<std::string>
+  configureGroupPolicyApplication(const Parameters &parameters);
+  std::optional<std::string> uiAuthenticatedMessages();
+  std::optional<std::string> uiUnauthenticatedMessages();
+  std::optional<std::string> uiFeatureFlags();
+  std::optional<std::string> uiNamespaces();
+  std::optional<std::string> uiDefaultAuthMethods();
+  // Streams Vault's log to `callback` until it returns false. Query
+  // parameters: log_level and log_format.
+  bool monitor(const StreamCallback &callback);
+  bool monitor(const Parameters &query, const StreamCallback &callback);
 
   class Auth {
   public:
@@ -985,6 +1061,7 @@ public:
 
     std::optional<std::string> list();
     std::optional<std::string> read(const Path &path);
+    std::optional<std::string> read(const Path &path, const Parameters &query);
     std::optional<std::string> configure(const Path &path,
                                          const Parameters &parameters);
     std::optional<std::string> del(const Path &path);
@@ -1053,11 +1130,16 @@ public:
   public:
     explicit License(const Client &client) : client_(client) {}
 
+    std::optional<std::string> status();
+
+    [[deprecated("Vault removed /sys/license in 1.11: use status()")]]
     std::optional<std::string> read();
+    [[deprecated("Vault removed /sys/license in 1.11: licenses are autoloaded "
+                 "from license_path or VAULT_LICENSE")]]
     std::optional<std::string> install(const Parameters &parameters);
 
   private:
-    Url getUrl();
+    Url getUrl(const Path &path);
 
     const Client &client_;
   };
@@ -1206,6 +1288,29 @@ public:
     std::optional<std::string> reg(const Path &type, const Path &name,
                                    const Parameters &parameters);
     std::optional<std::string> read(const Path &type, const Path &name);
+    // `query` takes the version, for a plugin registered with one.
+    std::optional<std::string> read(const Path &type, const Path &name,
+                                    const Parameters &query);
+    std::optional<std::string> del(const Path &type, const Path &name);
+    std::optional<std::string> del(const Path &type, const Path &name,
+                                   const Parameters &query);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class PluginPins {
+  public:
+    explicit PluginPins(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list();
+    std::optional<std::string> read(const Path &type, const Path &name);
+    std::optional<std::string> create(const Path &type, const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> update(const Path &type, const Path &name,
+                                      const Parameters &parameters);
     std::optional<std::string> del(const Path &type, const Path &name);
 
   private:
@@ -1318,6 +1423,23 @@ public:
                                         const Parameters &parameters);
       std::optional<std::string> del(const Path &path);
       std::optional<std::string> generate(const Path &path);
+
+    private:
+      Url getUrl(const Path &path);
+
+      const Client &client_;
+    };
+
+    class Rotation {
+    public:
+      explicit Rotation(const Client &client) : client_(client) {}
+
+      std::optional<std::string> read(const Path &path);
+      std::optional<std::string> create(const Path &path,
+                                        const Parameters &parameters);
+      std::optional<std::string> update(const Path &path,
+                                        const Parameters &parameters);
+      std::optional<std::string> del(const Path &path);
 
     private:
       Url getUrl(const Path &path);
@@ -1458,6 +1580,15 @@ public:
     std::optional<std::string> autoSnapshotStatus(const Path &name);
     std::optional<std::string> loadAutoSnapshot(const Path &name,
                                                 const Parameters &parameters);
+
+    // Loaded snapshots (/sys/storage/raft/snapshot-load), which can be read
+    // from without restoring them. The snapshot is binary data.
+    std::optional<std::string> loadSnapshot(const std::string &snapshot);
+    std::optional<std::string> listLoadedSnapshots();
+    std::optional<std::string> readLoadedSnapshot(const Path &id);
+    std::optional<std::string> unloadSnapshot(const Path &id);
+    std::optional<std::string> unloadSnapshot(const Path &id,
+                                              const Parameters &query);
 
   private:
     Url getUrl(const Path &path);
@@ -1635,6 +1766,87 @@ public:
     std::optional<std::string> del(const Path &type, const Path &name);
     std::optional<std::string> testSign(const Path &type, const Path &name,
                                         const Parameters &parameters);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class GenerateRecoveryToken {
+  public:
+    explicit GenerateRecoveryToken(const Client &client) : client_(client) {}
+
+    std::optional<std::string> read();
+    std::optional<std::string> start(const Parameters &parameters);
+    std::optional<std::string> cancel();
+    std::optional<std::string> update(const Parameters &parameters);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  // UI custom messages (/sys/config/ui/custom-messages).
+  class CustomMessages {
+  public:
+    explicit CustomMessages(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list();
+    std::optional<std::string> list(const Parameters &query);
+    std::optional<std::string> create(const Parameters &parameters);
+    std::optional<std::string> read(const Path &id);
+    std::optional<std::string> update(const Path &id,
+                                      const Parameters &parameters);
+    std::optional<std::string> del(const Path &id);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  // UI login default auth methods (/sys/config/ui/login/default-auth).
+  class DefaultAuth {
+  public:
+    explicit DefaultAuth(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list();
+    std::optional<std::string> read(const Path &name);
+    std::optional<std::string> create(const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> update(const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> del(const Path &name);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  // OAuth resource server profiles (/sys/config/oauth-resource-server) and
+  // their discovery endpoints (/sys/oauth-resource-server).
+  class OAuthResourceServer {
+  public:
+    explicit OAuthResourceServer(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list();
+    std::optional<std::string> read(const Path &name);
+    std::optional<std::string> readById(const Path &configId);
+    std::optional<std::string> create(const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> update(const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> del(const Path &name);
+
+    std::optional<std::string> listAuthorizationDetailsTypes();
+    std::optional<std::string> readAuthorizationDetailsTypes();
+    std::optional<std::string> readAuthorizationDetailsType(const Path &type);
+    std::optional<std::string>
+    readAuthorizationDetailsTypeSchema(const Path &type);
+    std::optional<std::string> readProtectedResourceMetadata();
 
   private:
     Url getUrl(const Path &path);

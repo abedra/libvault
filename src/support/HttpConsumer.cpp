@@ -361,3 +361,16 @@ Vault::HttpConsumer::postRaw(const Vault::Client &client, const Vault::Url &url,
                 client.getHttpClient().post(url, client.getToken(),
                                             client.getNamespace(), body));
 }
+
+bool Vault::HttpConsumer::stream(const Vault::Client &client,
+                                 const Vault::Url &url,
+                                 const Vault::StreamCallback &callback) {
+  if (!client.is_authenticated()) {
+    return false;
+  }
+
+  return bodyOf(client,
+                client.getHttpClient().stream(url, client.getToken(),
+                                              client.getNamespace(), callback))
+      .has_value();
+}

@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Query.h"
 
 std::optional<std::string> Vault::Sys::UI::list() {
   return HttpConsumer::list(client_, getUrl(Path{}));
@@ -6,6 +7,11 @@ std::optional<std::string> Vault::Sys::UI::list() {
 
 std::optional<std::string> Vault::Sys::UI::read(const Path &path) {
   return HttpConsumer::get(client_, getUrl(path));
+}
+
+std::optional<std::string> Vault::Sys::UI::read(const Path &path,
+                                                const Parameters &query) {
+  return HttpConsumer::get(client_, helpers::with_query(getUrl(path), query));
 }
 
 std::optional<std::string>

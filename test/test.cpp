@@ -103,6 +103,27 @@ public:
     return response_;
   }
 
+  // Streams the chunks set with SetStream, stopping when the callback does.
+  [[nodiscard]] std::optional<Vault::HttpResponse>
+  stream(const Vault::Url &url, const Vault::Token &token,
+         [[maybe_unused]] const Vault::Namespace &ns,
+         const Vault::StreamCallback &callback) const override {
+    lastMethod_ = "GET";
+    lastBody_.clear();
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
+    for (const auto &chunk : stream_) {
+      if (!callback(chunk)) {
+        break;
+      }
+    }
+    return response_;
+  }
+
+  void SetStream(std::vector<std::string> chunks) {
+    stream_ = std::move(chunks);
+  }
+
   [[nodiscard]] const std::string &lastUrl() const { return lastUrl_; }
   [[nodiscard]] const std::string &lastBody() const { return lastBody_; }
   [[nodiscard]] const std::string &lastMethod() const { return lastMethod_; }
@@ -115,6 +136,7 @@ private:
   mutable std::string lastUrl_;
   mutable std::string lastMethod_;
   mutable std::string lastBody_;
+  std::vector<std::string> stream_;
   mutable std::vector<std::string> tokens_;
 };
 
@@ -1093,4 +1115,212 @@ TEST_CASE("Sys::Raft#restoreSnapshot sends the snapshot as it is") {
   REQUIRE(Vault::Sys::Raft(vaultClient).restoreSnapshot(snapshot));
   REQUIRE(httpClient.lastMethod() == "POST");
   REQUIRE(httpClient.lastBody() == snapshot);
+}
+
+TEST_CASE("Sys#remaining /sys endpoints use the documented methods and URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  const Vault::Path name{"n"};
+  const Vault::Path type{"t"};
+
+  Vault::Sys sys(vaultClient);
+  Vault::Sys::License license(vaultClient);
+  Vault::Sys::Plugins plugins(vaultClient);
+  Vault::Sys::PluginPins pins(vaultClient);
+  Vault::Sys::Policies::Rotation rotation(vaultClient);
+  Vault::Sys::Raft raft(vaultClient);
+  Vault::Sys::GenerateRecoveryToken recoveryToken(vaultClient);
+  Vault::Sys::CustomMessages messages(vaultClient);
+  Vault::Sys::DefaultAuth defaultAuth(vaultClient);
+  Vault::Sys::OAuthResourceServer oauth(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls = {
+      {[&] { return sys.reloadPlugin(type, name, none); }, "POST",
+       "sys/plugins/reload/t/n"},
+      {[&] { return sys.decodeToken(none); }, "POST", "sys/decode-token"},
+      {[&] { return sys.readRotationConfiguration(); }, "GET",
+       "sys/rotate/config"},
+      {[&] { return sys.configureRotation(none); }, "POST",
+       "sys/rotate/config"},
+      {[&] { return sys.rotationOrphans(); }, "GET", "sys/rotation/orphans"},
+      {[&] { return sys.utilizationReport(); }, "GET",
+       "sys/utilization-report"},
+      {[&] { return sys.listWellKnown(); }, "LIST", "sys/well-known"},
+      {[&] { return sys.readWellKnown(name); }, "GET", "sys/well-known/n"},
+      {[&] { return sys.activationFlags(); }, "GET", "sys/activation-flags"},
+      {[&] { return sys.activateFeature(name); }, "PUT",
+       "sys/activation-flags/n/activate"},
+      {[&] { return sys.readGroupPolicyApplication(); }, "GET",
+       "sys/config/group-policy-application"},
+      {[&] { return sys.configureGroupPolicyApplication(none); }, "POST",
+       "sys/config/group-policy-application"},
+      {[&] { return sys.uiAuthenticatedMessages(); }, "GET",
+       "sys/internal/ui/authenticated-messages"},
+      {[&] { return sys.uiUnauthenticatedMessages(); }, "GET",
+       "sys/internal/ui/unauthenticated-messages"},
+      {[&] { return sys.uiFeatureFlags(); }, "GET",
+       "sys/internal/ui/feature-flags"},
+      {[&] { return sys.uiNamespaces(); }, "GET", "sys/internal/ui/namespaces"},
+      {[&] { return sys.uiDefaultAuthMethods(); }, "GET",
+       "sys/internal/ui/default-auth-methods"},
+
+      {[&] { return license.status(); }, "GET", "sys/license/status"},
+
+      {[&] { return plugins.list(Vault::Path{"auth"}); }, "LIST",
+       "sys/plugins/catalog/auth"},
+
+      {[&] { return pins.list(); }, "GET", "sys/plugins/pins"},
+      {[&] { return pins.read(type, name); }, "GET", "sys/plugins/pins/t/n"},
+      {[&] { return pins.create(type, name, none); }, "POST",
+       "sys/plugins/pins/t/n"},
+      {[&] { return pins.update(type, name, none); }, "POST",
+       "sys/plugins/pins/t/n"},
+      {[&] { return pins.del(type, name); }, "DEL", "sys/plugins/pins/t/n"},
+
+      {[&] { return rotation.read(name); }, "GET", "sys/policies/rotation/n"},
+      {[&] { return rotation.create(name, none); }, "POST",
+       "sys/policies/rotation/n"},
+      {[&] { return rotation.update(name, none); }, "POST",
+       "sys/policies/rotation/n"},
+      {[&] { return rotation.del(name); }, "DEL", "sys/policies/rotation/n"},
+
+      {[&] { return raft.loadSnapshot("s"); }, "POST",
+       "sys/storage/raft/snapshot-load"},
+      {[&] { return raft.listLoadedSnapshots(); }, "LIST",
+       "sys/storage/raft/snapshot-load"},
+      {[&] { return raft.readLoadedSnapshot(name); }, "GET",
+       "sys/storage/raft/snapshot-load/n"},
+      {[&] { return raft.unloadSnapshot(name); }, "DEL",
+       "sys/storage/raft/snapshot-load/n"},
+
+      {[&] { return recoveryToken.read(); }, "GET",
+       "sys/generate-recovery-token/attempt"},
+      {[&] { return recoveryToken.start(none); }, "PUT",
+       "sys/generate-recovery-token/attempt"},
+      {[&] { return recoveryToken.cancel(); }, "DEL",
+       "sys/generate-recovery-token/attempt"},
+      {[&] { return recoveryToken.update(none); }, "PUT",
+       "sys/generate-recovery-token/update"},
+
+      {[&] { return messages.list(); }, "LIST",
+       "sys/config/ui/custom-messages/"},
+      {[&] { return messages.create(none); }, "POST",
+       "sys/config/ui/custom-messages/"},
+      {[&] { return messages.read(name); }, "GET",
+       "sys/config/ui/custom-messages/n"},
+      {[&] { return messages.update(name, none); }, "POST",
+       "sys/config/ui/custom-messages/n"},
+      {[&] { return messages.del(name); }, "DEL",
+       "sys/config/ui/custom-messages/n"},
+
+      {[&] { return defaultAuth.list(); }, "LIST",
+       "sys/config/ui/login/default-auth"},
+      {[&] { return defaultAuth.read(name); }, "GET",
+       "sys/config/ui/login/default-auth/n"},
+      {[&] { return defaultAuth.create(name, none); }, "POST",
+       "sys/config/ui/login/default-auth/n"},
+      {[&] { return defaultAuth.update(name, none); }, "POST",
+       "sys/config/ui/login/default-auth/n"},
+      {[&] { return defaultAuth.del(name); }, "DEL",
+       "sys/config/ui/login/default-auth/n"},
+
+      {[&] { return oauth.list(); }, "LIST",
+       "sys/config/oauth-resource-server"},
+      {[&] { return oauth.read(name); }, "GET",
+       "sys/config/oauth-resource-server/n"},
+      {[&] { return oauth.readById(name); }, "GET",
+       "sys/config/oauth-resource-server/id/n"},
+      {[&] { return oauth.create(name, none); }, "POST",
+       "sys/config/oauth-resource-server/n"},
+      {[&] { return oauth.update(name, none); }, "POST",
+       "sys/config/oauth-resource-server/n"},
+      {[&] { return oauth.del(name); }, "DEL",
+       "sys/config/oauth-resource-server/n"},
+      {[&] { return oauth.listAuthorizationDetailsTypes(); }, "LIST",
+       "sys/oauth-resource-server/authorization-details-types"},
+      {[&] { return oauth.readAuthorizationDetailsTypes(); }, "GET",
+       "sys/oauth-resource-server/authorization-details-types"},
+      {[&] { return oauth.readAuthorizationDetailsType(type); }, "GET",
+       "sys/oauth-resource-server/authorization-details-types/t"},
+      {[&] { return oauth.readAuthorizationDetailsTypeSchema(type); }, "GET",
+       "sys/oauth-resource-server/authorization-details-types/t/schema"},
+      {[&] { return oauth.readProtectedResourceMetadata(); }, "GET",
+       "sys/oauth-resource-server/protected-resource-metadata"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
+TEST_CASE("Sys#remaining endpoints pass query parameters") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Path type{"secret"};
+  const Vault::Path name{"kv"};
+
+  Vault::Sys::Plugins plugins(vaultClient);
+  REQUIRE(plugins.read(type, name, {{"version", "v1.2.3"}}));
+  REQUIRE(httpClient.lastMethod() == "GET");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/plugins/catalog/secret/kv") + "?version=v1.2.3");
+  REQUIRE(plugins.del(type, name, {{"version", "v1.2.3"}}));
+  REQUIRE(httpClient.lastMethod() == "DEL");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/plugins/catalog/secret/kv") + "?version=v1.2.3");
+
+  REQUIRE(Vault::Sys::UI(vaultClient)
+              .read(Vault::Path{"X-Custom"}, {{"multivalue", "true"}}));
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/config/ui/headers/X-Custom") + "?multivalue=true");
+
+  REQUIRE(Vault::Sys::CustomMessages(vaultClient)
+              .list({{"active", "true"}, {"type", "banner"}}));
+  REQUIRE(httpClient.lastMethod() == "LIST");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/config/ui/custom-messages/") + "?active=true&type=banner");
+
+  REQUIRE(Vault::Sys::Raft(vaultClient)
+              .unloadSnapshot(Vault::Path{"id"}, {{"force", "true"}}));
+  REQUIRE(httpClient.lastMethod() == "DEL");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/storage/raft/snapshot-load/id") + "?force=true");
+}
+
+TEST_CASE("Sys#monitor streams the log until the callback stops") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse(""));
+  httpClient.SetStream({"one\n", "two\n", "three\n"});
+  Vault::Sys sys(vaultClient);
+
+  std::vector<std::string> received;
+  REQUIRE(sys.monitor({{"log_level", "debug"}}, [&](const std::string &chunk) {
+    received.push_back(chunk);
+    return received.size() < 2;
+  }));
+  REQUIRE(received == std::vector<std::string>{"one\n", "two\n"});
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/", Vault::Path{"sys/monitor"}).value() +
+              "?log_level=debug");
 }

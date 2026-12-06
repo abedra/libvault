@@ -225,7 +225,27 @@ issue or submit a pull request for additional support.
 | /sys/seal-backend-status    | Yes         | Yes                |
 | /sys/sync                   | Yes         | No*                |
 | /sys/version-history        | Yes         | Yes                |
-| /sys/monitor                | No          | No                 |
+| /sys/monitor                | Yes         | Yes                |
+| /sys/activation-flags       | Yes         | No*                |
+| /sys/config/group-policy-application | Yes | No*               |
+| /sys/config/oauth-resource-server | Yes   | No*                |
+| /sys/oauth-resource-server  | Yes         | No*                |
+| /sys/config/ui/custom-messages | Yes      | No*                |
+| /sys/config/ui/login/default-auth | Yes   | No*                |
+| /sys/decode-token           | Yes         | No                 |
+| /sys/generate-recovery-token | Yes        | No                 |
+| /sys/internal/ui/*-messages | Yes         | Yes                |
+| /sys/internal/ui/default-auth-methods | Yes | No*              |
+| /sys/internal/ui/feature-flags | Yes      | Yes                |
+| /sys/internal/ui/namespaces | Yes         | Yes                |
+| /sys/license/status         | Yes         | No*                |
+| /sys/plugins/pins           | Yes         | Partial            |
+| /sys/plugins/reload         | Yes         | No                 |
+| /sys/policies/rotation      | Yes         | No*                |
+| /sys/rotate/config          | Yes         | Yes                |
+| /sys/rotation/orphans       | Yes         | No*                |
+| /sys/utilization-report     | Yes         | No*                |
+| /sys/well-known             | Yes         | No                 |
 
 \* Requires an enterprise license and cannot be integration tested
 

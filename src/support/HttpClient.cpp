@@ -136,6 +136,22 @@ Vault::HttpClient::patch(const Vault::Url &url, const Vault::Token &token,
 }
 
 std::optional<Vault::HttpResponse>
+Vault::HttpClient::stream(const Vault::Url &url, const Vault::Token &token,
+                          const Vault::Namespace &ns,
+                          const Vault::StreamCallback &callback) const {
+  // A stream runs until it is stopped, and may be quiet for a long time, so
+  // neither the request timeout nor the low speed limit applies.
+  return executeRequest(
+      url, token, ns,
+      [&](CURL *curl) {
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 0L);
+        curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 0L);
+      },
+      [&](curl_slist *chunk) { return chunk; }, errorCallback_,
+      "application/json", &callback);
+}
+
+std::optional<Vault::HttpResponse>
 Vault::HttpClient::list(const Vault::Url &url, const Vault::Token &token,
                         const Vault::Namespace &ns) const {
   return executeRequest(
@@ -156,7 +172,7 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
     const Vault::Namespace &ns, const Vault::CurlSetupCallback &setupCallback,
     const Vault::CurlHeaderCallback &curlHeaderCallback,
     const Vault::HttpErrorCallback &errorCallback,
-    const std::string &contentType) const {
+    const std::string &contentType, const Vault::StreamCallback *sink) const {
   CurlWrapper curlWrapper{errorCallback};
 
   if (!token.empty()) {
@@ -209,5 +225,5 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
 
   curlWrapper.setupOptions(setupCallback);
 
-  return curlWrapper.execute();
+  return curlWrapper.execute(sink);
 }

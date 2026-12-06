@@ -107,8 +107,11 @@ add_library(
   src/system/auditing/Auditing.cpp
   src/system/config/ControlGroup.cpp
   src/system/config/Cors.cpp
+  src/system/config/CustomMessages.cpp
+  src/system/config/DefaultAuth.cpp
   src/system/config/UI.cpp
   src/system/counters/Counters.cpp
+  src/system/generate_recovery_token/GenerateRecoveryToken.cpp
   src/system/generate_root/GenerateRoot.cpp
   src/system/init/Init.cpp
   src/system/leases/Leases.cpp
@@ -123,7 +126,9 @@ add_library(
   src/system/mfa/Totp.cpp
   src/system/mounts/Mounts.cpp
   src/system/namespaces/Namespaces.cpp
+  src/system/oauth/OAuthResourceServer.cpp
   src/system/plugins/Plugins.cpp
+  src/system/plugins/PluginPins.cpp
   src/system/plugins/PluginRuntimes.cpp
   src/system/policy/Policy.cpp
   src/system/policies/Policies.cpp
@@ -131,6 +136,7 @@ add_library(
   src/system/policies/EGP.cpp
   src/system/policies/Password.cpp
   src/system/policies/RGP.cpp
+  src/system/policies/Rotation.cpp
   src/system/pprof/Pprof.cpp
   src/system/quotas/Quotas.cpp
   src/system/raw/Raw.cpp

@@ -1,5 +1,8 @@
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <optional>
+#include <thread>
 
 #include "json.hpp"
 
@@ -118,4 +121,67 @@ TEST_CASE("Sys::PluginRuntimes register, read and delete") {
   REQUIRE(runtimes.read(type, name));
   REQUIRE(runtimes.list(type));
   REQUIRE(runtimes.del(type, name));
+}
+
+TEST_CASE("Sys configuration and UI endpoints") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+  Vault::Sys sys(vaultClient);
+
+  REQUIRE(parse(sys.readRotationConfiguration())["data"].contains(
+      "max_operations"));
+  REQUIRE(sys.configureRotation({{"enabled", "true"}}));
+  REQUIRE(sys.activationFlags());
+  REQUIRE(sys.uiFeatureFlags());
+  REQUIRE(sys.uiUnauthenticatedMessages());
+  REQUIRE(sys.uiAuthenticatedMessages());
+  REQUIRE(sys.uiNamespaces());
+}
+
+TEST_CASE("Sys::Plugins list by type and pins") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+
+  REQUIRE(parse(Vault::Sys::Plugins(vaultClient)
+                    .list(Vault::Path{"auth"}))["data"]["keys"]
+              .size() >= 1);
+  REQUIRE(Vault::Sys::PluginPins(vaultClient).list());
+}
+
+TEST_CASE("Sys::UI reads a multivalue header") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+  Vault::Sys::UI ui(vaultClient);
+  const Vault::Path header{"X-Libvault-Test"};
+
+  REQUIRE(
+      ui.configure(header, {{"values", std::vector<std::string>{"a", "b"}}}));
+  REQUIRE(parse(ui.read(header, {{"multivalue", "true"}}))["data"]["values"]
+              .size() == 2);
+  REQUIRE(ui.del(header));
+}
+
+TEST_CASE("Sys#monitor streams log lines") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+  Vault::Sys sys(vaultClient);
+  Vault::Sys::Mounts mounts(vaultClient);
+  const Vault::SecretMount mount{"libvault-monitor-test"};
+  std::atomic<bool> received{false};
+  std::string log;
+
+  std::thread monitor([&] {
+    REQUIRE(sys.monitor({{"log_level", "info"}}, [&](const std::string &chunk) {
+      log += chunk;
+      received = true;
+      return false;
+    }));
+  });
+
+  // Mounting and unmounting logs at info. Repeat until the monitor, which
+  // connects in the background, sees a line.
+  while (!received) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    mounts.enable(mount, {{"type", "kv"}}, {}, {});
+    mounts.disable(mount);
+  }
+  monitor.join();
+
+  REQUIRE(log.find("mount") != std::string::npos);
 }
