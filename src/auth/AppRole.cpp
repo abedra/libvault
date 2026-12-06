@@ -108,11 +108,6 @@ Vault::AppRole::customSecretId(const Path &roleName,
       client_, getUrl(Path{roleName + "/custom-secret-id"}), parameters);
 }
 
-std::optional<std::string>
-Vault::AppRole::tidy([[maybe_unused]] const Path &roleName) const {
-  return tidySecretIds();
-}
-
 std::optional<std::string> Vault::AppRole::tidySecretIds() const {
   return HttpConsumer::post(
       client_,

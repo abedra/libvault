@@ -34,10 +34,6 @@ std::optional<std::string> Vault::JwtOidc::oidcAuthorizationUrlRequest(
   return HttpConsumer::post(client_, getUrl(Path{"oidc/auth_url"}), parameters);
 }
 
-std::optional<std::string> Vault::JwtOidc::oidcCallback() const {
-  return HttpConsumer::get(client_, getUrl(Path{"oidc/callback"}));
-}
-
 std::optional<std::string>
 Vault::JwtOidc::jwtLogin(const Parameters &parameters) const {
   return HttpConsumer::post(client_, getUrl(Path{"login"}), parameters);

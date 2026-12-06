@@ -14,13 +14,6 @@ std::optional<std::string> Vault::Sys::Mfa::Totp::del(const Path &path) {
   return Vault::Sys::Mfa::del(client_, getUrl(path));
 }
 
-// Deprecated overload.
-std::optional<std::string>
-Vault::Sys::Mfa::Totp::del(const Path &path,
-                           [[maybe_unused]] const Parameters &parameters) {
-  return del(path);
-}
-
 std::optional<std::string> Vault::Sys::Mfa::Totp::generate(const Path &path) {
   return HttpConsumer::get(client_, getUrl(Path{path + "/generate"}));
 }

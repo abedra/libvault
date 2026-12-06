@@ -6,6 +6,26 @@ history.
 
 ## [Unreleased]
 
+### Removed
+
+- Every method 0.x marked `[[deprecated]]`, except
+  `GoogleCloud::Secrets::generateSecretToken` and `generateSecretKey`:
+  - Overloads taking an argument Vault ignores: the `Sys::Cors` methods taking
+    a path, the `Sys::Mfa` `del` overloads taking parameters,
+    `Identity::Entity::listByName(path)`, `Identity::Group::listByName(path)`
+    and `Identity::IdentityTokens::introspectSignedIdToken(path, parameters)`.
+  - Methods whose request was incomplete: `AppRole::tidy(role)`,
+    `JwtOidc::oidcCallback()` and `Kmip::lookupCredential(scope, role)`.
+  - Methods for endpoints Vault removed: `Sys::License::read` and `install`,
+    `Sys::Counters::requests` and `tokens`, and `SSH::createKey`, `updateKey`
+    and `deleteKey`.
+  - `AWS::Auth::crateRole` and the whitelist and blacklist methods.
+
+  [UPGRADING.md](UPGRADING.md) lists the replacement for each.
+- The 0.x CMake option names `ENABLE_TEST`, `ENABLE_INTEGRATION_TEST`,
+  `ENABLE_COVERAGE`, `INSTALL` and `LINK_CURL`. Setting one now stops CMake
+  with an error naming its replacement.
+
 ### Fixed
 
 - `Sys::Auditing` sent every request to `/v1/sys/config/auditingrequest-headers`,

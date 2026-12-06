@@ -14,13 +14,6 @@ std::optional<std::string> Vault::Sys::Mfa::Okta::del(const Path &path) {
   return Vault::Sys::Mfa::del(client_, getUrl(path));
 }
 
-// Deprecated overload.
-std::optional<std::string>
-Vault::Sys::Mfa::Okta::del(const Path &path,
-                           [[maybe_unused]] const Parameters &parameters) {
-  return del(path);
-}
-
 Vault::Url Vault::Sys::Mfa::Okta::getUrl(const Path &path) {
   return client_.getUrl("/v1/sys/mfa/method/okta/", path);
 }

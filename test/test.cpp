@@ -634,43 +634,6 @@ TEST_CASE("Unused-parameter fixes: new overloads hit the documented URLs") {
   REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/totp/m"));
 }
 
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-TEST_CASE("Unused-parameter fixes: deprecated overloads still work") {
-  auto strategy = SuccessfulAuth();
-  auto httpClient = MockHttpClient(config);
-  auto vaultClient = MockVaultClient(config, strategy, httpClient);
-  httpClient.SetResponse(okResponse("{}"));
-  const auto url = [&](const std::string &path) {
-    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
-  };
-  const auto ignored = Vault::Path{"ignored"};
-
-  REQUIRE(Vault::Identity::Entity(vaultClient).listByName(ignored));
-  REQUIRE(httpClient.lastUrl() == url("identity/entity/name"));
-  REQUIRE(Vault::Identity::Group(vaultClient).listByName(ignored));
-  REQUIRE(httpClient.lastUrl() == url("identity/group/name"));
-  REQUIRE(Vault::Identity::IdentityTokens(vaultClient)
-              .introspectSignedIdToken(ignored, {{"token", "t"}}));
-  REQUIRE(httpClient.lastUrl() == url("identity/oidc/introspect"));
-
-  auto cors = Vault::Sys::Cors(vaultClient);
-  REQUIRE(cors.configure(ignored, {{"allowed_origins", "*"}}));
-  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
-  REQUIRE(cors.read(ignored));
-  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
-  REQUIRE(cors.del(ignored));
-  REQUIRE(httpClient.lastUrl() == url("sys/config/cors"));
-
-  REQUIRE(Vault::Sys::Mfa::Duo(vaultClient).del(Vault::Path{"m"}, {}));
-  REQUIRE(httpClient.lastUrl() == url("sys/mfa/method/duo/m"));
-}
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-
 // A copyable strategy that counts how often it authenticates, so tests can
 // tell which copy of a strategy a Client uses.
 class CountingStrategy : public Vault::AuthenticationStrategy {
@@ -2794,20 +2757,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
       {[&] { return p0.listSTSRoles(); }, "LIST", "auth/aws/config/sts"},
       {[&] { return p0.deleteSTSRole(Vault::Path{"path"}); }, "DEL",
        "auth/aws/config/sts/path"},
-      {[&] { return p0.configureIdentityWhitelistTidy(none); }, "POST",
-       "auth/aws/config/tidy/identity-whitelist"},
-      {[&] { return p0.readIdentityWhitelistTidy(); }, "GET",
-       "auth/aws/config/tidy/identity-whitelist"},
-      {[&] { return p0.deleteIdentityWhitelistTidy(); }, "DEL",
-       "auth/aws/config/tidy/identity-whitelist"},
-      {[&] { return p0.configureRoleTagBlacklistTidy(none); }, "POST",
-       "auth/aws/config/tidy/roletag-blacklist"},
-      {[&] { return p0.readRoleTagBlacklistTidy(); }, "GET",
-       "auth/aws/config/tidy/roletag-blacklist"},
-      {[&] { return p0.deleteRoleTagBlacklistTidy(); }, "DEL",
-       "auth/aws/config/tidy/roletag-blacklist"},
-      {[&] { return p0.crateRole(Vault::Path{"path"}, none); }, "POST",
-       "auth/aws/role/path"},
       {[&] { return p0.readRole(Vault::Path{"path"}); }, "GET",
        "auth/aws/role/path"},
       {[&] { return p0.listRoles(); }, "LIST", "auth/aws/roles"},
@@ -2816,24 +2765,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
       {[&] { return p0.createRoleTags(Vault::Path{"path"}, none); }, "POST",
        "auth/aws/role/path/tag"},
       {[&] { return p0.login(none); }, "POST", "auth/aws/login"},
-      {[&] { return p0.blacklistRoleTag(Vault::Path{"path"}, none); }, "POST",
-       "auth/aws/roletag-blacklist/path"},
-      {[&] { return p0.readRoleTagBlacklist(Vault::Path{"path"}); }, "GET",
-       "auth/aws/roletag-blacklist/path"},
-      {[&] { return p0.listBlacklistTags(); }, "LIST",
-       "auth/aws/roletag-blacklist"},
-      {[&] { return p0.deleteBlacklistTags(Vault::Path{"path"}); }, "DEL",
-       "auth/aws/roletag-blacklist/path"},
-      {[&] { return p0.tidyBlacklistTags(none); }, "POST",
-       "auth/aws/tidy/roletag-blacklist"},
-      {[&] { return p0.readIdentityWhitelist(Vault::Path{"path"}); }, "GET",
-       "auth/aws/identity-whitelist/path"},
-      {[&] { return p0.listIdentityWhitelist(); }, "LIST",
-       "auth/aws/identity-whitelist"},
-      {[&] { return p0.deleteIdentityWhitelist(Vault::Path{"path"}); }, "DEL",
-       "auth/aws/identity-whitelist/path"},
-      {[&] { return p0.tidyIdentityWhitelist(none); }, "POST",
-       "auth/aws/tidy/identity-whitelist"},
       {[&] { return p1.configureRoot(none); }, "POST", "aws/config/root"},
       {[&] { return p1.readRoot(); }, "GET", "aws/config/root"},
       {[&] { return p1.rotateRoot(); }, "POST", "aws/config/rotate-root"},
@@ -2918,8 +2849,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
        "POST", "auth/approle/role/roleName/secret-id-accessor/destroy"},
       {[&] { return p5.customSecretId(Vault::Path{"roleName"}, none); }, "POST",
        "auth/approle/role/roleName/custom-secret-id"},
-      {[&] { return p5.tidy(Vault::Path{"roleName"}); }, "POST",
-       "auth/approle/tidy/secret-id"},
       {[&] { return p6.configure(none); }, "POST", "auth/azure/config"},
       {[&] { return p6.readConfig(); }, "GET", "auth/azure/config"},
       {[&] { return p6.deleteConfig(); }, "DEL", "auth/azure/config"},
@@ -3071,7 +3000,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
        "auth/jwt/role/path"},
       {[&] { return p15.oidcAuthorizationUrlRequest(none); }, "POST",
        "auth/jwt/oidc/auth_url"},
-      {[&] { return p15.oidcCallback(); }, "GET", "auth/jwt/oidc/callback"},
       {[&] { return p15.jwtLogin(none); }, "POST", "auth/jwt/login"},
       {[&] { return p15.oidcCallback(none); }, "GET", "auth/jwt/oidc/callback"},
       {[&] { return p16.configure(none); }, "POST", "kmip/config"},
@@ -3099,10 +3027,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
                                        Vault::Path{"role"}, none);
        },
        "POST", "kmip/scope/scope/role/role/credential/generate"},
-      {[&] {
-         return p16.lookupCredential(Vault::Path{"scope"}, Vault::Path{"role"});
-       },
-       "GET", "kmip/scope/scope/role/role/credential/lookup"},
       {[&] {
          return p16.listCredentialSerialNumbers(Vault::Path{"scope"},
                                                 Vault::Path{"role"});
@@ -3244,12 +3168,6 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
        "auth/radius/users/path"},
       {[&] { return p26.listUsers(); }, "LIST", "auth/radius/users"},
       {[&] { return p26.login(none); }, "POST", "auth/radius/login"},
-      {[&] { return p27.createKey(Vault::Path{"path"}, none); }, "POST",
-       "ssh/keys/path"},
-      {[&] { return p27.updateKey(Vault::Path{"path"}, none); }, "POST",
-       "ssh/keys/path"},
-      {[&] { return p27.deleteKey(Vault::Path{"path"}); }, "DEL",
-       "ssh/keys/path"},
       {[&] { return p27.listRoles(); }, "LIST", "ssh/roles"},
       {[&] { return p27.listZeroAddressRoles(); }, "GET",
        "ssh/config/zeroaddress"},
@@ -3289,30 +3207,20 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
                                  none);
        },
        "POST", "sys/plugins/reload/type/name"},
-      {[&] { return p29.requests(); }, "GET", "sys/internal/counters/requests"},
       {[&] { return p29.entities(); }, "GET", "sys/internal/counters/entities"},
-      {[&] { return p29.tokens(); }, "GET", "sys/internal/counters/tokens"},
-      {[&] { return p30.read(); }, "GET", "sys/license"},
-      {[&] { return p30.install(none); }, "PUT", "sys/license"},
       {[&] { return p31.configure(Vault::Path{"path"}, none); }, "POST",
        "sys/mfa/method/duo/path"},
       {[&] { return p32.configure(Vault::Path{"path"}, none); }, "POST",
        "sys/mfa/method/okta/path"},
       {[&] { return p32.del(Vault::Path{"path"}); }, "DEL",
        "sys/mfa/method/okta/path"},
-      {[&] { return p32.del(Vault::Path{"path"}, none); }, "DEL",
-       "sys/mfa/method/okta/path"},
       {[&] { return p33.configure(Vault::Path{"path"}, none); }, "POST",
        "sys/mfa/method/pingid/path"},
       {[&] { return p33.del(Vault::Path{"path"}); }, "DEL",
        "sys/mfa/method/pingid/path"},
-      {[&] { return p33.del(Vault::Path{"path"}, none); }, "DEL",
-       "sys/mfa/method/pingid/path"},
       {[&] { return p34.configure(Vault::Path{"path"}, none); }, "POST",
        "sys/mfa/method/totp/path"},
       {[&] { return p34.del(Vault::Path{"path"}); }, "DEL",
-       "sys/mfa/method/totp/path"},
-      {[&] { return p34.del(Vault::Path{"path"}, none); }, "DEL",
        "sys/mfa/method/totp/path"},
       {[&] { return p34.generate(Vault::Path{"path"}); }, "GET",
        "sys/mfa/method/totp/path/generate"},

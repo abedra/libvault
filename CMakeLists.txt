@@ -24,8 +24,8 @@ option(LIBVAULT_INSTALL "Generate install targets" ${PROJECT_IS_TOP_LEVEL})
 option(LIBVAULT_BUILD_EXAMPLES "Build the example programs" OFF)
 option(BUILD_SHARED_LIBS "Build vault as a shared library" ON)
 
-# Map the pre-0.64 option names onto the new ones so existing build scripts
-# keep working, with a warning.
+# 1.0 removed the 0.x option names. Stop rather than ignore one, so a build
+# script that still sets it doesn't silently lose, say, its tests.
 foreach(
   pair IN
   ITEMS "ENABLE_TEST:LIBVAULT_BUILD_TESTS"
@@ -35,12 +35,11 @@ foreach(
   list(GET pair 0 old)
   list(GET pair 1 new)
   if(DEFINED ${old})
-    message(DEPRECATION "${old} is deprecated, use ${new} instead")
-    set(${new} ${${old}} CACHE BOOL "" FORCE)
+    message(FATAL_ERROR "${old} was removed in libvault 1.0: use ${new}")
   endif()
 endforeach()
 if(DEFINED LINK_CURL)
-  message(DEPRECATION "LINK_CURL is deprecated and ignored: curl is always linked")
+  message(FATAL_ERROR "LINK_CURL was removed in libvault 1.0: curl is always linked")
 endif()
 
 include(GNUInstallDirs)

@@ -69,12 +69,6 @@ std::optional<std::string> Vault::Kmip::signCsr(const Path &scope,
       parameters);
 }
 
-std::optional<std::string> Vault::Kmip::lookupCredential(const Path &scope,
-                                                         const Path &role) {
-  return HttpConsumer::get(client_, getUrl(Path{"scope/" + scope + "/role/" +
-                                                role + "/credential/lookup"}));
-}
-
 std::optional<std::string>
 Vault::Kmip::listCredentialSerialNumbers(const Path &scope, const Path &role) {
   return HttpConsumer::list(client_, getUrl(Path{"scope/" + scope + "/role/" +

@@ -1,20 +1,6 @@
 #include "VaultClient.h"
 #include "support/Mount.h"
 
-std::optional<std::string> Vault::SSH::createKey(const Path &path,
-                                                 const Parameters &parameters) {
-  return HttpConsumer::post(client_, getUrl(Path{"keys/" + path}), parameters);
-}
-
-std::optional<std::string> Vault::SSH::updateKey(const Path &path,
-                                                 const Parameters &parameters) {
-  return HttpConsumer::post(client_, getUrl(Path{"keys/" + path}), parameters);
-}
-
-std::optional<std::string> Vault::SSH::deleteKey(const Path &path) {
-  return HttpConsumer::del(client_, getUrl(Path{"keys/" + path}));
-}
-
 std::optional<std::string>
 Vault::SSH::createRole(const Path &path, const Parameters &parameters) {
   return HttpConsumer::post(client_, getUrl(Path{"roles/" + path}), parameters);

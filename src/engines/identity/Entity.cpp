@@ -57,12 +57,6 @@ std::optional<std::string> Vault::Identity::Entity::listByName() {
   return HttpConsumer::list(client_, getUrl(Path{"name"}));
 }
 
-// Deprecated overload.
-std::optional<std::string>
-Vault::Identity::Entity::listByName([[maybe_unused]] const Path &path) {
-  return listByName();
-}
-
 std::optional<std::string>
 Vault::Identity::Entity::merge(const Parameters &parameters) {
   return HttpConsumer::post(client_, getUrl(Path{"merge"}), parameters);

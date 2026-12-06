@@ -13,9 +13,10 @@ be accepted due to inconsistent implementations of optional.
 
 ## Upgrading to 1.0
 
-libvault 1.0 removes the methods that are marked `[[deprecated]]` in 0.x.
-[UPGRADING.md](UPGRADING.md) lists each one with its replacement, all of which
-are available now.
+libvault 1.0 removes the methods that 0.x marked `[[deprecated]]`, and the 0.x
+CMake option names. [UPGRADING.md](UPGRADING.md) lists each one with its
+replacement, all of which are also in 0.65, so you can switch before
+upgrading.
 
 ## Dependencies
 
@@ -219,7 +220,6 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/internal/ui/mounts     | Yes         | Yes                |
 | /sys/key-status             | Yes         | Yes                |
 | /sys/leases                 | Yes         | Yes                |
-| /sys/license                | Deprecated  | No                 |
 | /sys/metrics                | Yes         | Yes                |
 | /sys/mounts                 | Yes         | Yes                |
 | /sys/remount                | Yes         | Yes                |
@@ -284,9 +284,6 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 policies, or lease count quotas), so the open-source dev server can't test it.
 See [Vault Enterprise tests](#vault-enterprise-tests).
 
-`/sys/license` was removed in Vault 1.11. `Sys::License::read` and `install`
-are deprecated and will be removed in libvault 1.0; use `/sys/license/status`.
-
 ## Compile and Install
 
 This project uses [CMake](https://cmake.org/). To build the library run the
@@ -316,9 +313,10 @@ The following custom options can be provided to CMake to control your build:
   libvault is the top-level project and `OFF` otherwise.
 * `BUILD_SHARED_LIBS [ON|OFF]` - `[Default ON]` Build a shared library
 
-libcurl is required and is always linked. The older option names
-(`ENABLE_TEST`, `ENABLE_INTEGRATION_TEST`, `ENABLE_COVERAGE`, `INSTALL`) still
-work but are deprecated, and `LINK_CURL` is ignored.
+libcurl is required and is always linked. The 0.x option names
+(`ENABLE_TEST`, `ENABLE_INTEGRATION_TEST`, `ENABLE_COVERAGE`, `INSTALL` and
+`LINK_CURL`) were removed in 1.0: setting one stops CMake with an error that
+names its replacement.
 
 ### Using libvault
 

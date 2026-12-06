@@ -950,9 +950,6 @@ public:
   customSecretId(const Path &roleName, const Parameters &parameters) const;
   // Tidies secret IDs and their accessors for every role on the mount.
   [[nodiscard]] std::optional<std::string> tidySecretIds() const;
-  [[deprecated("posted to role/:name/secret-id, creating a secret ID; use "
-               "tidySecretIds")]] [[nodiscard]] std::optional<std::string>
-  tidy(const Path &roleName) const;
 
   std::optional<std::string> readLocalSecretIds(const Path &name) const;
 
@@ -1099,14 +1096,6 @@ public:
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> del();
 
-    [[deprecated("/sys/config/cors takes no path: use read()")]]
-    std::optional<std::string> read(const Path &path);
-    [[deprecated("/sys/config/cors takes no path: use configure(parameters)")]]
-    std::optional<std::string> configure(const Path &path,
-                                         const Parameters &parameters);
-    [[deprecated("/sys/config/cors takes no path: use del()")]]
-    std::optional<std::string> del(const Path &path);
-
   private:
     Url getUrl();
 
@@ -1162,11 +1151,7 @@ public:
   public:
     explicit Counters(const Client &client) : client_(client) {}
 
-    [[deprecated("Vault no longer serves /sys/internal/counters/requests")]]
-    std::optional<std::string> requests();
     std::optional<std::string> entities();
-    [[deprecated("Vault no longer serves /sys/internal/counters/tokens")]]
-    std::optional<std::string> tokens();
     std::optional<std::string> activity();
     std::optional<std::string> activity(const Parameters &query);
     std::optional<std::string> activityMonthly();
@@ -1206,12 +1191,6 @@ public:
     explicit License(const Client &client) : client_(client) {}
 
     std::optional<std::string> status();
-
-    [[deprecated("Vault removed /sys/license in 1.11: use status()")]]
-    std::optional<std::string> read();
-    [[deprecated("Vault removed /sys/license in 1.11: licenses are autoloaded "
-                 "from license_path or VAULT_LICENSE")]]
-    std::optional<std::string> install(const Parameters &parameters);
 
   private:
     Url getUrl(const Path &path);
@@ -1268,9 +1247,6 @@ public:
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
       std::optional<std::string> del(const Path &path);
-      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
-      std::optional<std::string> del(const Path &path,
-                                     const Parameters &parameters);
 
     private:
       Url getUrl(const Path &path);
@@ -1286,9 +1262,6 @@ public:
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
       std::optional<std::string> del(const Path &path);
-      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
-      std::optional<std::string> del(const Path &path,
-                                     const Parameters &parameters);
 
     private:
       Url getUrl(const Path &path);
@@ -1304,9 +1277,6 @@ public:
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
       std::optional<std::string> del(const Path &path);
-      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
-      std::optional<std::string> del(const Path &path,
-                                     const Parameters &parameters);
 
     private:
       Url getUrl(const Path &path);
@@ -1322,9 +1292,6 @@ public:
                                            const Parameters &parameters);
       std::optional<std::string> read(const Path &path);
       std::optional<std::string> del(const Path &path);
-      [[deprecated("deleting an MFA method takes no body: use del(path)")]]
-      std::optional<std::string> del(const Path &path,
-                                     const Parameters &parameters);
       std::optional<std::string> generate(const Path &path);
       std::optional<std::string> adminGenerate(const Path &path,
                                                const Parameters &parameters);
@@ -2325,14 +2292,6 @@ public:
   SSH(const Client &client, SecretMount mount)
       : client_(client), mount_(std::move(mount)) {}
 
-  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
-  std::optional<std::string> createKey(const Path &path,
-                                       const Parameters &parameters);
-  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
-  std::optional<std::string> updateKey(const Path &path,
-                                       const Parameters &parameters);
-  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
-  std::optional<std::string> deleteKey(const Path &path);
   std::optional<std::string> createRole(const Path &path,
                                         const Parameters &parameters);
   std::optional<std::string> readRole(const Path &path);
@@ -2483,49 +2442,12 @@ public:
     std::optional<std::string> readSTSRole(const Path &path);
     std::optional<std::string> listSTSRoles();
     std::optional<std::string> deleteSTSRole(const Path &path);
-    [[deprecated("use configureIdentityAccessListTidy")]]
-    std::optional<std::string>
-    configureIdentityWhitelistTidy(const Parameters &parameters);
-    [[deprecated("use readIdentityAccessListTidy")]]
-    std::optional<std::string> readIdentityWhitelistTidy();
-    [[deprecated("use deleteIdentityAccessListTidy")]]
-    std::optional<std::string> deleteIdentityWhitelistTidy();
-    [[deprecated("use configureRoleTagDenyListTidy")]]
-    std::optional<std::string>
-    configureRoleTagBlacklistTidy(const Parameters &parameters);
-    [[deprecated("use readRoleTagDenyListTidy")]]
-    std::optional<std::string> readRoleTagBlacklistTidy();
-    [[deprecated("use deleteRoleTagDenyListTidy")]]
-    std::optional<std::string> deleteRoleTagBlacklistTidy();
-    [[deprecated("use createRole")]]
-    std::optional<std::string> crateRole(const Path &path,
-                                         const Parameters &parameters);
     std::optional<std::string> readRole(const Path &path);
     std::optional<std::string> listRoles();
     std::optional<std::string> deleteRole(const Path &path);
     std::optional<std::string> createRoleTags(const Path &path,
                                               const Parameters &parameters);
     std::optional<std::string> login(const Parameters &parameters);
-    [[deprecated("use denyRoleTag")]]
-    std::optional<std::string> blacklistRoleTag(const Path &path,
-                                                const Parameters &parameters);
-    [[deprecated("use readRoleTagDenyList")]]
-    std::optional<std::string> readRoleTagBlacklist(const Path &path);
-    [[deprecated("use listRoleTagDenyList")]]
-    std::optional<std::string> listBlacklistTags();
-    [[deprecated("use deleteRoleTagDenyList")]]
-    std::optional<std::string> deleteBlacklistTags(const Path &path);
-    [[deprecated("use tidyRoleTagDenyList")]]
-    std::optional<std::string> tidyBlacklistTags(const Parameters &parameters);
-    [[deprecated("use readIdentityAccessList")]]
-    std::optional<std::string> readIdentityWhitelist(const Path &path);
-    [[deprecated("use listIdentityAccessList")]]
-    std::optional<std::string> listIdentityWhitelist();
-    [[deprecated("use deleteIdentityAccessList")]]
-    std::optional<std::string> deleteIdentityWhitelist(const Path &path);
-    [[deprecated("use tidyIdentityAccessList")]]
-    std::optional<std::string>
-    tidyIdentityWhitelist(const Parameters &parameters);
 
     std::optional<std::string> createRole(const Path &name,
                                           const Parameters &parameters);
@@ -2859,10 +2781,6 @@ public:
                                                 const Parameters &parameters);
   std::optional<std::string> signCsr(const Path &scope, const Path &role,
                                      const Parameters &parameters);
-  [[deprecated("Vault requires serial_number: use lookupCredential(scope, "
-               "role, query)")]]
-  std::optional<std::string> lookupCredential(const Path &scope,
-                                              const Path &role);
   std::optional<std::string> listCredentialSerialNumbers(const Path &scope,
                                                          const Path &role);
   std::optional<std::string> revokeCredential(const Path &scope,
@@ -3251,8 +3169,6 @@ public:
   std::optional<std::string> readByName(const Path &path);
   std::optional<std::string> deleteByName(const Path &path);
   std::optional<std::string> listByName();
-  [[deprecated("listing by name takes no path: use listByName()")]]
-  std::optional<std::string> listByName(const Path &path);
   std::optional<std::string> merge(const Parameters &parameters);
 
 private:
@@ -3295,8 +3211,6 @@ public:
   std::optional<std::string> readByName(const Path &path);
   std::optional<std::string> deleteByName(const Path &path);
   std::optional<std::string> listByName();
-  [[deprecated("listing by name takes no path: use listByName()")]]
-  std::optional<std::string> listByName(const Path &path);
 
 private:
   Url getUrl(const Path &path);
@@ -3344,10 +3258,6 @@ public:
   std::optional<std::string> generateSignedIdToken(const Path &path);
   std::optional<std::string>
   introspectSignedIdToken(const Parameters &parameters);
-  [[deprecated("introspection takes no path: use "
-               "introspectSignedIdToken(parameters)")]]
-  std::optional<std::string>
-  introspectSignedIdToken(const Path &path, const Parameters &parameters);
   std::optional<std::string> readWellKnownConfigurations();
   std::optional<std::string> readActivePublicKeys();
 
@@ -3518,9 +3428,6 @@ public:
   std::optional<std::string> deleteRole(const Path &path) const;
   [[nodiscard]] std::optional<std::string>
   oidcAuthorizationUrlRequest(const Parameters &parameters) const;
-  [[deprecated("the callback needs state, code and client_nonce: use "
-               "oidcCallback(query)")]] [[nodiscard]] std::optional<std::string>
-  oidcCallback() const;
   [[nodiscard]] std::optional<std::string>
   jwtLogin(const Parameters &parameters) const;
 

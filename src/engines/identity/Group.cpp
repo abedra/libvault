@@ -52,12 +52,6 @@ std::optional<std::string> Vault::Identity::Group::listByName() {
   return HttpConsumer::list(client_, getUrl(Path{"name"}));
 }
 
-// Deprecated overload.
-std::optional<std::string>
-Vault::Identity::Group::listByName([[maybe_unused]] const Path &path) {
-  return listByName();
-}
-
 Vault::Url Vault::Identity::Group::getUrl(const Path &path) {
   return client_.getUrl("/v1/identity/group/", path);
 }

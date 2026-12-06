@@ -85,6 +85,9 @@ the preferred replacements.
 
 ## CMake options
 
+Setting one of these now stops CMake with an error that names its
+replacement, instead of being ignored.
+
 | Removed | Use instead |
 | --- | --- |
 | `ENABLE_TEST` | `LIBVAULT_BUILD_TESTS` |
