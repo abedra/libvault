@@ -231,3 +231,37 @@ TEST_CASE("Identity OIDC provider") {
   REQUIRE(oidc.deleteProvider(provider));
   REQUIRE(oidc.deleteScope(scope));
 }
+
+TEST_CASE("Identity entities, groups and aliases are created") {
+  Vault::Client vaultClient = TestHelpers::Token::login();
+  Vault::Identity::Entity entities(vaultClient);
+  Vault::Identity::Group groups(vaultClient);
+  const Vault::Path entityName{"libvault-entity"};
+  const Vault::Path groupName{"libvault-group"};
+
+  // create posted to identity/entity/, which Vault refuses with a 400.
+  auto entity = parse(entities.create({{"name", entityName.value()}}));
+  const std::string entityId = entity["data"]["id"];
+  auto group =
+      parse(groups.create({{"name", groupName.value()}, {"type", "external"}}));
+  const std::string groupId = group["data"]["id"];
+
+  auto auth = parse(Vault::Sys::Auth(vaultClient).list());
+  const std::string accessor = auth["data"]["token/"]["accessor"];
+
+  auto entityAlias = parse(Vault::Identity::EntityAlias(vaultClient)
+                               .create({{"name", "libvault-alias"},
+                                        {"canonical_id", entityId},
+                                        {"mount_accessor", accessor}}));
+  REQUIRE(entityAlias["data"]["canonical_id"] == entityId);
+  auto groupAlias = parse(Vault::Identity::GroupAlias(vaultClient)
+                              .create({{"name", "libvault-group-alias"},
+                                       {"canonical_id", groupId},
+                                       {"mount_accessor", accessor}}));
+  REQUIRE(groupAlias["data"]["canonical_id"] == groupId);
+
+  REQUIRE(parse(entities.readByName(entityName))["data"]["aliases"].size() ==
+          1);
+  REQUIRE(entities.deleteByName(entityName));
+  REQUIRE(groups.deleteByName(groupName));
+}

@@ -13,7 +13,10 @@ Vault::Sys::CustomMessages::list(const Parameters &query) {
 
 std::optional<std::string>
 Vault::Sys::CustomMessages::create(const Parameters &parameters) {
-  return HttpConsumer::post(client_, getUrl(Path{}), parameters);
+  // Vault rejects writes to a path ending in a slash.
+  return HttpConsumer::post(
+      client_, client_.getUrl("/v1/sys/config/ui/custom-messages", Path{}),
+      parameters);
 }
 
 std::optional<std::string> Vault::Sys::CustomMessages::read(const Path &id) {

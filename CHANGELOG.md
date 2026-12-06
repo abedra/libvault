@@ -6,6 +6,15 @@ history.
 
 ## [Unreleased]
 
+### Breaking
+
+- `KeyValue::create` and `update` on a KV v1 mount sent the secret wrapped in
+  `{"data": ...}`, so Vault stored a single key named `data` holding it. They
+  now send the secret as the body, as KV v1 expects. Secrets libvault wrote to
+  a v1 mount before this release are still nested under `data` when read, and
+  other clients (such as the `vault` CLI) see them that way. KV v2 is
+  unaffected.
+
 ### Added
 
 - The rest of the `/sys` API:
@@ -109,6 +118,9 @@ history.
   old endpoints in 1.7.
 - `JwtOidc::oidcCallback()`: the callback needs `state`, `code` and
   `client_nonce`. Use the overload that takes a query.
+- `Sys::Counters::requests` and `tokens`: Vault no longer serves
+  `/sys/internal/counters/requests` or `/sys/internal/counters/tokens`. Use
+  the activity log (`activity`, `activityMonthly`).
 
 ### Fixed
 
@@ -128,6 +140,9 @@ history.
   - `Transform`'s FPE, masking and tokenization transformations used
     `transformation/<type>/` instead of `transformations/<type>/`, and its
     stores used `store/` instead of `stores/`.
+- `Identity::Entity`, `Group`, `EntityAlias` and `GroupAlias::create`
+  posted to a path ending in a slash (`identity/entity/`), which Vault
+  refuses with a 400, so they always failed.
 - Auth method requests that went to the wrong path:
   - `AppRole::tidy(role)` posted to `role/:name/secret-id`, which creates a
     secret ID, instead of `tidy/secret-id`.

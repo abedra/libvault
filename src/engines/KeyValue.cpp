@@ -52,6 +52,11 @@ Vault::KeyValue::read(const Vault::Path &path,
 
 std::optional<std::string>
 Vault::KeyValue::create(const Vault::Path &path, const Parameters &parameters) {
+  // KV v1 stores the request body as the secret. Only v2 takes it under "data".
+  if (version_ == KeyValue::Version::v1) {
+    return Vault::HttpConsumer::post(client_, getUrl(path), parameters);
+  }
+
   return Vault::HttpConsumer::post(
       client_, getUrl(path), parameters, [&](const Parameters &params) {
         nlohmann::json json;
@@ -66,12 +71,7 @@ Vault::KeyValue::update(const Vault::Path &path, const Parameters &parameters) {
     return std::nullopt;
   }
 
-  return Vault::HttpConsumer::put(client_, getUrl(path), parameters,
-                                  [&](const Parameters &params) {
-                                    nlohmann::json json;
-                                    json["data"] = helpers::create_json(params);
-                                    return json.dump();
-                                  });
+  return Vault::HttpConsumer::put(client_, getUrl(path), parameters);
 }
 
 std::optional<std::string> Vault::KeyValue::del(const Vault::Path &path) {

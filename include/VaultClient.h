@@ -1162,8 +1162,10 @@ public:
   public:
     explicit Counters(const Client &client) : client_(client) {}
 
+    [[deprecated("Vault no longer serves /sys/internal/counters/requests")]]
     std::optional<std::string> requests();
     std::optional<std::string> entities();
+    [[deprecated("Vault no longer serves /sys/internal/counters/tokens")]]
     std::optional<std::string> tokens();
     std::optional<std::string> activity();
     std::optional<std::string> activity(const Parameters &query);

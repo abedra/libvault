@@ -15,8 +15,16 @@ TEST_CASE("KeyValue Functions") {
     SECTION("CRUD") {
       KV::setValues(kv, path);
       KV::assertListValues(kv);
-      KV::assertReadValues(kv, path);
+      KV::assertReadValues(kv, path, Vault::KeyValue::Version::v1);
       KV::assertDeleteValues(kv, path);
+    }
+
+    SECTION("update") {
+      REQUIRE(kv.update(path, {{"foo", "bar"}}));
+      auto data = nlohmann::json::parse(kv.read(path).value())["data"];
+      REQUIRE(data.size() == 1);
+      REQUIRE(data["foo"] == "bar");
+      kv.del(path);
     }
 
     SECTION("v2 only") {

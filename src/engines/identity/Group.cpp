@@ -2,7 +2,9 @@
 
 std::optional<std::string>
 Vault::Identity::Group::create(const Parameters &parameters) {
-  return HttpConsumer::post(client_, getUrl(Path{}), parameters);
+  // Vault rejects writes to a path ending in a slash.
+  return HttpConsumer::post(
+      client_, client_.getUrl("/v1/identity/group", Path{}), parameters);
 }
 
 std::optional<std::string> Vault::Identity::Group::readById(const Path &path) {

@@ -139,12 +139,17 @@ inline void assertListValues(Vault::KeyValue kv) {
   }
 }
 
-inline void assertReadValues(Vault::KeyValue kv, const Vault::Path &path) {
+inline void assertReadValues(
+    Vault::KeyValue kv, const Vault::Path &path,
+    Vault::KeyValue::Version version = Vault::KeyValue::Version::v2) {
   auto response = kv.read(path);
 
   if (response) {
+    // KV v1 returns the secret as "data"; v2 nests it under "data" again,
+    // beside the version's metadata.
+    auto data = nlohmann::json::parse(response.value())["data"];
     std::unordered_map<std::string, std::string> secrets =
-        nlohmann::json::parse(response.value())["data"]["data"];
+        version == Vault::KeyValue::Version::v1 ? data : data["data"];
 
     REQUIRE(secrets.size() == 3);
 
