@@ -58,7 +58,7 @@ jobs:
       run: cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 
     - name: Build
-      run: cmake --build build --config $BUILD_TYPE --parallel
+      run: cmake --build build --config $BUILD_TYPE --parallel "$(nproc)"
 
     - name: Test
       working-directory: build
@@ -83,7 +83,7 @@ jobs:
     - name: Consume with add_subdirectory
       run: |
         cmake -S test/package -B build-subdirectory -DLIBVAULT_SOURCE_DIR=$GITHUB_WORKSPACE
-        cmake --build build-subdirectory --parallel
+        cmake --build build-subdirectory --parallel "$(nproc)"
         build-subdirectory/consumer
 
   examples:
@@ -106,7 +106,7 @@ jobs:
         -DLIBVAULT_BUILD_EXAMPLES=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 
     - name: Build
-      run: cmake --build build --parallel
+      run: cmake --build build --parallel "$(nproc)"
 
     - name: Check every example was built
       run: |
@@ -202,7 +202,7 @@ jobs:
         "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
 
     - name: Build
-      run: cmake --build build --parallel
+      run: cmake --build build --parallel "$(nproc)"
 
     - name: Test
       working-directory: build
@@ -240,7 +240,7 @@ jobs:
         "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
 
     - name: Build
-      run: cmake --build build --parallel
+      run: cmake --build build --parallel "$(nproc)"
 
     - name: Test
       run: |
@@ -292,7 +292,7 @@ jobs:
         "-DCMAKE_SHARED_LINKER_FLAGS=$SANITIZE"
 
     - name: Build
-      run: cmake --build build --parallel --target libvault_enterprise_test
+      run: cmake --build build --parallel "$(nproc)" --target libvault_enterprise_test
 
     - name: Test
       run: cd build && ctest --output-on-failure -R '^Enterprise:'
