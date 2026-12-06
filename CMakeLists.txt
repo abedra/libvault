@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(
   vault
-  VERSION 0.65.0
+  VERSION 0.65.1
   DESCRIPTION "Vault library for C++"
   LANGUAGES CXX)
 

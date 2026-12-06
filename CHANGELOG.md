@@ -6,6 +6,19 @@ history.
 
 ## [Unreleased]
 
+## [0.65.1] - 2026-12-06
+
+### Added
+
+- `UPGRADING.md`, a guide to the methods and CMake options that 1.0 removes
+  and what replaces each one. Every replacement is available in this release.
+
+### Changed
+
+- The integration tests run against Postgres 19. A local Postgres 18 container
+  will not start on the new image; recreate it with
+  `docker compose up -d --renew-anon-volumes postgres` (its data is test data).
+
 ## [0.65.0] - 2026-12-06
 
 ### Breaking
@@ -281,6 +294,7 @@ without the argument, and the old forms will be removed in a future release.
   healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.
 
-[Unreleased]: https://github.com/abedra/libvault/compare/0.65.0...HEAD
+[Unreleased]: https://github.com/abedra/libvault/compare/0.65.1...HEAD
+[0.65.1]: https://github.com/abedra/libvault/compare/0.65.0...0.65.1
 [0.65.0]: https://github.com/abedra/libvault/compare/0.64.0...0.65.0
 [0.64.0]: https://github.com/abedra/libvault/compare/0.63.0...0.64.0

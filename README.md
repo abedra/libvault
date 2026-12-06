@@ -1,7 +1,7 @@
 # libvault
 
 ![CMake](https://github.com/abedra/libvault/workflows/CMake/badge.svg)
-[![Version](https://img.shields.io/badge/version-0.65.0-4a8fff)](https://img.shields.io/badge/version-0.65.0-4a8fff)
+[![Version](https://img.shields.io/badge/version-0.65.1-4a8fff)](https://img.shields.io/badge/version-0.65.1-4a8fff)
 
 A C++ library for [Hashicorp Vault](https://www.vaultproject.io/)
 
@@ -10,6 +10,12 @@ A C++ library for [Hashicorp Vault](https://www.vaultproject.io/)
 This project assumes a C++ 17 capable compiler. This includes GCC 8 or higher,
 and clang 3.8 or higher. Support for lower standards versions of C++ will not
 be accepted due to inconsistent implementations of optional.
+
+## Upgrading to 1.0
+
+libvault 1.0 removes every method that is marked `[[deprecated]]` in 0.x.
+[UPGRADING.md](UPGRADING.md) lists each one with its replacement, all of which
+are available now.
 
 ## Dependencies
 
