@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::AliCloud::Secrets::readConfig() {
   return HttpConsumer::get(client_, getUrl(Path{"config"}));
@@ -10,7 +11,7 @@ Vault::AliCloud::Secrets::createConfig(const Parameters &parameters) {
 }
 
 std::optional<std::string> Vault::AliCloud::Secrets::listRoles() {
-  return HttpConsumer::list(client_, getUrl(Path{"roles"}));
+  return HttpConsumer::list(client_, getUrl(Path{"role"}));
 }
 
 std::optional<std::string>
@@ -35,5 +36,9 @@ Vault::AliCloud::Secrets::generateCredentials(const Path &path) {
 }
 
 Vault::Url Vault::AliCloud::Secrets::getUrl(const Vault::Path &path) {
-  return client_.getUrl("/v1/alicloud", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::AliCloud::Secrets::deleteConfig() {
+  return HttpConsumer::del(client_, getUrl(Path{"config"}));
 }

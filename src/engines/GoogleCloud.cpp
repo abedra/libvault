@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::GoogleCloud::Secrets::configure(const Parameters &parameters) {
@@ -65,5 +66,103 @@ Vault::GoogleCloud::Secrets::generateSecretKey(const Path &path) {
 }
 
 Vault::Url Vault::GoogleCloud::Secrets::getUrl(const Path &path) {
-  return client_.getUrl("/v1/gcp/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::generateRolesetToken(const Path &name) {
+  return HttpConsumer::get(client_, getUrl(Path{"roleset/" + name + "/token"}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::generateRolesetKey(const Path &name,
+                                                const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"roleset/" + name + "/key"}),
+                            parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::createStaticAccount(const Path &name,
+                                                 const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"static-account/" + name}),
+                            parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::updateStaticAccount(const Path &name,
+                                                 const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"static-account/" + name}),
+                            parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::readStaticAccount(const Path &name) {
+  return HttpConsumer::get(client_, getUrl(Path{"static-account/" + name}));
+}
+
+std::optional<std::string> Vault::GoogleCloud::Secrets::listStaticAccounts() {
+  return HttpConsumer::list(client_, getUrl(Path{"static-accounts"}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::deleteStaticAccount(const Path &name) {
+  return HttpConsumer::del(client_, getUrl(Path{"static-account/" + name}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::rotateStaticAccountKey(const Path &name) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"static-account/" + name + "/rotate-key"}),
+      Parameters{});
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::generateStaticAccountToken(const Path &name) {
+  return HttpConsumer::get(client_,
+                           getUrl(Path{"static-account/" + name + "/token"}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::generateStaticAccountKey(
+    const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"static-account/" + name + "/key"}), parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::createImpersonatedAccount(
+    const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"impersonated-account/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::updateImpersonatedAccount(
+    const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(
+      client_, getUrl(Path{"impersonated-account/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::readImpersonatedAccount(const Path &name) {
+  return HttpConsumer::get(client_,
+                           getUrl(Path{"impersonated-account/" + name}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::listImpersonatedAccounts() {
+  return HttpConsumer::list(client_, getUrl(Path{"impersonated-accounts"}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::deleteImpersonatedAccount(const Path &name) {
+  return HttpConsumer::del(client_,
+                           getUrl(Path{"impersonated-account/" + name}));
+}
+
+std::optional<std::string>
+Vault::GoogleCloud::Secrets::generateImpersonatedAccountToken(
+    const Path &name) {
+  return HttpConsumer::get(
+      client_, getUrl(Path{"impersonated-account/" + name + "/token"}));
 }

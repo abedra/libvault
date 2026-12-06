@@ -37,6 +37,41 @@ history.
     `/sys/internal/ui`.
   - `Sys::Plugins::read` and `del` take a version as a query parameter, and
     `Sys::UI::read` takes `multivalue`.
+- Secrets engines:
+  - Every engine class takes an optional `SecretMount`, for engines mounted
+    away from their default path. Leading and trailing slashes are ignored.
+  - New `KubernetesSecrets`, `TerraformCloud`, `KeyManagement` (Enterprise),
+    `Identity::Mfa` (login MFA methods and enforcements) and
+    `Identity::OidcProvider` (providers, scopes, clients and assignments).
+  - `KeyValue::patch`, `patchMetadata` and `readSubkeys` (KV v2).
+  - PKI: multi-issuer and key management (`issuers`, `issuer/:ref`, `keys`,
+    `key/:ref`, generate, import, rotate and cross-sign), DER and PEM reads
+    of certificates and CRLs, delta CRLs, the cluster, issuers, keys,
+    auto-tidy and ACME configuration, `tidy-status`, `tidy-cancel`,
+    `patchRole`, `revokeWithKey`, EAB tokens and ACME accounts, and the
+    Enterprise unified CRLs, certificate metadata, key export, external
+    policy, EST, CMP and SCEP endpoints.
+  - Transit: key import, CSRs and certificates, the wrapping key, BYOK
+    export, `config/keys`, data and derived keys, random bytes by source,
+    `hash`, `hmac` and `restore` with the algorithm or name in the body, and
+    the Enterprise CMAC, algorithm rotation and key version reads.
+  - Transform: token lookup and deletion, rewrap, decode with a format, the
+    wrapping key, FPE and tokenization imports, tokenization snapshots,
+    restores and decoded export, and tokenization keys.
+  - AWS static roles and `generateCredentials` with parameters; Azure role
+    reads and deletes, `rotateRoot`, `rotateRole` and Enterprise static
+    roles; Google Cloud static and impersonated accounts and roleset tokens
+    and keys; `GoogleCloudKms::readPublicKey`.
+  - OpenLDAP dynamic roles, library sets with check-out and check-in, and
+    the Enterprise static role unlock, migration and health checks.
+  - KMIP CAs, listeners, templates, `deleteScope` with `force`, and
+    `lookupCredential` with a query.
+  - SSH `readCAConfiguration`, `issue` and `tidyDynamicKeys`;
+    `AliCloud::Secrets::deleteConfig`; `Consul::readConfiguration`;
+    `Database::reloadPlugin`; `MongoDBAtlas::readConfiguration`;
+    `Nomad::deleteAccessConfiguration`; `RabbitMq::readLeaseConfiguration`
+    and `listRoles`; `ActiveDirectory::rotateRole`.
+- `HttpConsumer::patch` with a JSON producer.
 - `HttpClient::patch`, a `HttpClient::del` that sends a body, and
   `HttpClient::stream` for responses read as they arrive, with matching
   `HttpConsumer` functions, and `HttpConsumer::postRaw` for bodies that are
@@ -46,9 +81,32 @@ history.
 
 - `Sys::License::read` and `install`: Vault removed `/sys/license` in 1.11.
   Use `status`.
+- `SSH::createKey`, `updateKey` and `deleteKey`: Vault removed SSH dynamic
+  keys in 1.13.
+- `GoogleCloud::Secrets::generateSecretToken` and `generateSecretKey`: Vault
+  deprecated `gcp/token/:roleset` and `gcp/key/:roleset`. Use
+  `generateRolesetToken` and `generateRolesetKey`.
+- `Kmip::lookupCredential(scope, role)`: Vault requires `serial_number`. Use
+  the overload that takes a query.
 
 ### Fixed
 
+- Secrets engine requests that went to the wrong path:
+  - Every `SSH` and `AliCloud::Secrets` request was missing the slash after
+    the mount (`/v1/sshroles/...`).
+  - `KeyValue::del`, `destroy`, `undelete` and `readConfig` on the default
+    mount went to `/v1secret/...`, and a mount given with a leading slash, as
+    the README showed, produced `/v1//...` for every `KeyValue` and `Pki`
+    request.
+  - `AliCloud::Secrets::listRoles` listed `roles` instead of `role`.
+  - `Nomad::configureLease` posted to `config/least`.
+  - `OpenLDAP::listStaticRoles` sent a GET instead of a LIST, and
+    `deleteStaticRole` was missing the slash after `static-role`.
+  - `Kmip::signCsr` and `revokeCredential` were missing the slash before
+    `credential`.
+  - `Transform`'s FPE, masking and tokenization transformations used
+    `transformation/<type>/` instead of `transformations/<type>/`, and its
+    stores used `store/` instead of `stores/`.
 - `Sys::Plugins::list(type)` sent a GET, which Vault answers with 405. It now
   sends a LIST.
 - Request bodies are sent with an explicit length, so a body holding NUL

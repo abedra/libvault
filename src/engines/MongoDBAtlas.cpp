@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::MongoDBAtlas::configure(const Parameters &parameters) {
@@ -35,5 +36,9 @@ Vault::MongoDBAtlas::readCredential(const Path &path) {
 }
 
 Vault::Url Vault::MongoDBAtlas::getUrl(const Path &path) {
-  return client_.getUrl("/v1/mongodbatlas/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::MongoDBAtlas::readConfiguration() {
+  return HttpConsumer::get(client_, getUrl(Path{"config"}));
 }

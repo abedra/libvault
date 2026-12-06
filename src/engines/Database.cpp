@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Database::configureConnection(const Path &path,
@@ -84,5 +85,22 @@ Vault::Database::rotateStaticCredentials(const Path &path) {
 }
 
 Vault::Url Vault::Database::getUrl(const Path &path) {
-  return client_.getUrl("/v1/database/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::Database::reloadPlugin(const Path &plugin) {
+  return HttpConsumer::post(client_, getUrl(Path{"reload/" + plugin}),
+                            Parameters{});
+}
+
+std::optional<std::string>
+Vault::Database::updateRole(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"roles/" + name}), parameters);
+}
+
+std::optional<std::string>
+Vault::Database::updateStaticRole(const Path &name,
+                                  const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"static-roles/" + name}),
+                            parameters);
 }

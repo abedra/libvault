@@ -374,3 +374,16 @@ bool Vault::HttpConsumer::stream(const Vault::Client &client,
                                               client.getNamespace(), callback))
       .has_value();
 }
+
+std::optional<std::string>
+Vault::HttpConsumer::patch(const Vault::Client &client, const Vault::Url &url,
+                           const Parameters &parameters,
+                           const JsonProducer &jsonProducer) {
+  if (!client.is_authenticated()) {
+    return std::nullopt;
+  }
+
+  return bodyOf(client, client.getHttpClient().patch(url, client.getToken(),
+                                                     client.getNamespace(),
+                                                     jsonProducer(parameters)));
+}

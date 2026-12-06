@@ -106,10 +106,10 @@ issue or submit a pull request for additional support.
 | Secret Backend   | Implemented | Integration Tested |
 |------------------|-------------|--------------------|
 | Active Directory | Yes         | No                 |
-| Ali Cloud        | Yes         | No                 |
+| Ali Cloud        | Yes         | Partial            |
 | AWS              | Yes         | No                 |
 | Azure            | Yes         | No                 |
-| Consul           | Yes         | No                 |
+| Consul           | Yes         | Partial            |
 | Cubbyhole        | Yes         | Yes                |
 | Cassandra        | Yes         | No                 |
 | Couchbase        | Yes         | No                 |
@@ -125,20 +125,30 @@ issue or submit a pull request for additional support.
 | Redshift         | Yes         | No                 |
 | Google Cloud     | Yes         | No                 |
 | Google Cloud KMS | Yes         | No                 |
+| Key Management   | Yes         | No*                |
 | KMIP             | Yes         | No*                |
 | Key/Value V1     | Yes         | Partial            |
 | Key/Value V2     | Yes         | Partial            |
-| Identity         | Yes         | No                 |
-| Nomad            | Yes         | No                 |
+| Identity         | Yes         | Partial            |
+| Kubernetes       | Yes         | No                 |
+| Nomad            | Yes         | Partial            |
 | OpenLDAP         | Yes         | No                 |
 | PKI              | Yes         | Partial            |
 | RabbitMQ         | Yes         | Partial            |
-| SSH              | Yes         | No                 |
+| SSH              | Yes         | Partial            |
+| Terraform Cloud  | Yes         | No                 |
 | TOTP             | Yes         | Yes                |
 | Transform        | Yes         | No*                |
 | Transit          | Yes         | Partial            |
 
 \* Requires an enterprise license and cannot be integration tested
+
+Every secrets engine class takes an optional `Vault::SecretMount` for engines
+mounted somewhere other than their default path:
+
+```cpp
+Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
+```
 
 | Auth Method       | Implemented | Integration Tested |
 |-------------------|-------------|--------------------|

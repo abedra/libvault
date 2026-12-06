@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::SSH::createKey(const Path &path,
                                                  const Parameters &parameters) {
@@ -79,5 +80,18 @@ std::optional<std::string> Vault::SSH::signKey(const Path &path,
 }
 
 Vault::Url Vault::SSH::getUrl(const Path &path) {
-  return client_.getUrl("/v1/ssh", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::SSH::readCAConfiguration() {
+  return HttpConsumer::get(client_, getUrl(Path{"config/ca"}));
+}
+
+std::optional<std::string> Vault::SSH::issue(const Path &role,
+                                             const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"issue/" + role}), parameters);
+}
+
+std::optional<std::string> Vault::SSH::tidyDynamicKeys() {
+  return HttpConsumer::del(client_, getUrl(Path{"tidy/dynamic-keys"}));
 }

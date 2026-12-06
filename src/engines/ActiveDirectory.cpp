@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::ActiveDirectory::createConfig(const Parameters &parameters) {
@@ -90,5 +91,11 @@ std::optional<std::string> Vault::ActiveDirectory::rotateRootCredentials() {
 }
 
 Vault::Url Vault::ActiveDirectory::getUrl(const Path &path) {
-  return client_.getUrl("/v1/ad/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::ActiveDirectory::rotateRole(const Path &name) {
+  return HttpConsumer::post(client_, getUrl(Path{"rotate-role/" + name}),
+                            Parameters{});
 }

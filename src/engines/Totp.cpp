@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string> Vault::Totp::create(const Path &path,
                                                const Parameters &parameters) {
@@ -29,5 +30,5 @@ std::optional<std::string> Vault::Totp::del(const Path &path) {
 }
 
 Vault::Url Vault::Totp::getUrl(const Path &path) {
-  return client_.getUrl("/v1/totp/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
 }

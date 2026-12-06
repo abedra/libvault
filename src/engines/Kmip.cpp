@@ -1,4 +1,6 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
+#include "support/Query.h"
 
 std::optional<std::string>
 Vault::Kmip::configure(const Parameters &parameters) {
@@ -63,7 +65,7 @@ std::optional<std::string> Vault::Kmip::signCsr(const Path &scope,
                                                 const Parameters &parameters) {
   return HttpConsumer::post(
       client_,
-      getUrl(Path{"scope/" + scope + "/role/" + role + "credential/sign"}),
+      getUrl(Path{"scope/" + scope + "/role/" + role + "/credential/sign"}),
       parameters);
 }
 
@@ -84,10 +86,86 @@ Vault::Kmip::revokeCredential(const Path &scope, const Path &role,
                               const Parameters &parameters) {
   return HttpConsumer::post(
       client_,
-      getUrl(Path{"scope/" + scope + "/role/" + role + "credential/revoke"}),
+      getUrl(Path{"scope/" + scope + "/role/" + role + "/credential/revoke"}),
       parameters);
 }
 
 Vault::Url Vault::Kmip::getUrl(const Path &path) {
-  return client_.getUrl("/v1/kmip/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::Kmip::lookupCredential(const Path &scope, const Path &role,
+                              const Parameters &query) {
+  return HttpConsumer::get(
+      client_, helpers::with_query(getUrl(Path{"scope/" + scope + "/role/" +
+                                               role + "/credential/lookup"}),
+                                   query));
+}
+
+std::optional<std::string> Vault::Kmip::deleteScope(const Path &scope,
+                                                    const Parameters &query) {
+  return HttpConsumer::del(
+      client_, helpers::with_query(getUrl(Path{"scope/" + scope}), query));
+}
+
+std::optional<std::string> Vault::Kmip::readCa(const Path &name) {
+  return HttpConsumer::get(client_, getUrl(Path{"ca/" + name}));
+}
+
+std::optional<std::string>
+Vault::Kmip::generateCa(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"ca/" + name + "/generate"}),
+                            parameters);
+}
+
+std::optional<std::string> Vault::Kmip::importCa(const Path &name,
+                                                 const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"ca/" + name + "/import"}),
+                            parameters);
+}
+
+std::optional<std::string> Vault::Kmip::updateCa(const Path &name,
+                                                 const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"ca/" + name}), parameters);
+}
+
+std::optional<std::string> Vault::Kmip::listCas() {
+  return HttpConsumer::list(client_, getUrl(Path{"ca"}));
+}
+
+std::optional<std::string> Vault::Kmip::deleteCa(const Path &name) {
+  return HttpConsumer::del(client_, getUrl(Path{"ca/" + name}));
+}
+
+std::optional<std::string>
+Vault::Kmip::createListener(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"listener/" + name}),
+                            parameters);
+}
+
+std::optional<std::string>
+Vault::Kmip::updateListener(const Path &name, const Parameters &parameters) {
+  return HttpConsumer::post(client_, getUrl(Path{"listener/" + name}),
+                            parameters);
+}
+
+std::optional<std::string> Vault::Kmip::readListener(const Path &name) {
+  return HttpConsumer::get(client_, getUrl(Path{"listener/" + name}));
+}
+
+std::optional<std::string> Vault::Kmip::listListeners() {
+  return HttpConsumer::list(client_, getUrl(Path{"listener"}));
+}
+
+std::optional<std::string> Vault::Kmip::deleteListener(const Path &name) {
+  return HttpConsumer::del(client_, getUrl(Path{"listener/" + name}));
+}
+
+std::optional<std::string> Vault::Kmip::listTemplates() {
+  return HttpConsumer::list(client_, getUrl(Path{"template"}));
+}
+
+std::optional<std::string> Vault::Kmip::readTemplate(const Path &name) {
+  return HttpConsumer::get(client_, getUrl(Path{"template/" + name}));
 }

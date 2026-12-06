@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::GoogleCloudKms::configure(const Parameters &parameters) {
@@ -104,5 +105,10 @@ Vault::GoogleCloudKms::trimKeyVersions(const Path &path) {
 }
 
 Vault::Url Vault::GoogleCloudKms::getUrl(const Path &path) {
-  return client_.getUrl("/v1/gcpkms/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string>
+Vault::GoogleCloudKms::readPublicKey(const Path &key) {
+  return HttpConsumer::get(client_, getUrl(Path{"pubkey/" + key}));
 }

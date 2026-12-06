@@ -1324,3 +1324,1042 @@ TEST_CASE("Sys#monitor streams the log until the callback stops") {
           vaultClient.getUrl("/v1/", Vault::Path{"sys/monitor"}).value() +
               "?log_level=debug");
 }
+
+TEST_CASE("Secrets engines#endpoints use the documented methods and URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  Vault::Pki o_Pki(vaultClient);
+  Vault::Transit o_Transit(vaultClient);
+  Vault::AWS::Secrets o_AWS_Secrets(vaultClient);
+  Vault::Azure::Secrets o_Azure_Secrets(vaultClient);
+  Vault::AliCloud::Secrets o_AliCloud_Secrets(vaultClient);
+  Vault::Consul o_Consul(vaultClient);
+  Vault::Database o_Database(vaultClient);
+  Vault::GoogleCloud::Secrets o_GoogleCloud_Secrets(vaultClient);
+  Vault::GoogleCloudKms o_GoogleCloudKms(vaultClient);
+  Vault::MongoDBAtlas o_MongoDBAtlas(vaultClient);
+  Vault::Nomad o_Nomad(vaultClient);
+  Vault::RabbitMq o_RabbitMq(vaultClient);
+  Vault::SSH o_SSH(vaultClient);
+  Vault::ActiveDirectory o_ActiveDirectory(vaultClient);
+  Vault::OpenLDAP o_OpenLDAP(vaultClient);
+  Vault::Kmip o_Kmip(vaultClient);
+  Vault::Transform o_Transform(vaultClient);
+  Vault::Totp o_Totp(vaultClient);
+  Vault::KubernetesSecrets o_KubernetesSecrets(vaultClient);
+  Vault::TerraformCloud o_TerraformCloud(vaultClient);
+  Vault::KeyManagement o_KeyManagement(vaultClient);
+  Vault::Identity::Mfa o_Identity_Mfa(vaultClient);
+  Vault::Identity::OidcProvider o_Identity_OidcProvider(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls = {
+      {[&] { return o_Pki.readCACertificateDer(); }, "GET", "pki/ca"},
+      {[&] { return o_Pki.readCACertificateJson(); }, "GET", "pki/cert/ca"},
+      {[&] { return o_Pki.readCACertificateChainJson(); }, "GET",
+       "pki/cert/ca_chain"},
+      {[&] { return o_Pki.readCertificateDer(Vault::Path{"serial"}); }, "GET",
+       "pki/cert/serial/raw"},
+      {[&] { return o_Pki.readCertificatePem(Vault::Path{"serial"}); }, "GET",
+       "pki/cert/serial/raw/pem"},
+      {[&] { return o_Pki.readCrlDer(); }, "GET", "pki/crl"},
+      {[&] { return o_Pki.readCrlJson(); }, "GET", "pki/cert/crl"},
+      {[&] { return o_Pki.readDeltaCrlDer(); }, "GET", "pki/crl/delta"},
+      {[&] { return o_Pki.readDeltaCrlPem(); }, "GET", "pki/crl/delta/pem"},
+      {[&] { return o_Pki.readDeltaCrlJson(); }, "GET", "pki/cert/delta-crl"},
+      {[&] { return o_Pki.rotateDeltaCrl(); }, "GET", "pki/crl/rotate-delta"},
+      {[&] { return o_Pki.readClusterConfiguration(); }, "GET",
+       "pki/config/cluster"},
+      {[&] { return o_Pki.configureCluster(none); }, "POST",
+       "pki/config/cluster"},
+      {[&] { return o_Pki.readIssuersConfiguration(); }, "GET",
+       "pki/config/issuers"},
+      {[&] { return o_Pki.configureIssuers(none); }, "POST",
+       "pki/config/issuers"},
+      {[&] { return o_Pki.readKeysConfiguration(); }, "GET", "pki/config/keys"},
+      {[&] { return o_Pki.configureKeys(none); }, "POST", "pki/config/keys"},
+      {[&] { return o_Pki.readAutoTidyConfiguration(); }, "GET",
+       "pki/config/auto-tidy"},
+      {[&] { return o_Pki.configureAutoTidy(none); }, "POST",
+       "pki/config/auto-tidy"},
+      {[&] { return o_Pki.readAcmeConfiguration(); }, "GET", "pki/config/acme"},
+      {[&] { return o_Pki.configureAcme(none); }, "POST", "pki/config/acme"},
+      {[&] { return o_Pki.tidyStatus(); }, "GET", "pki/tidy-status"},
+      {[&] { return o_Pki.cancelTidy(); }, "POST", "pki/tidy-cancel"},
+      {[&] { return o_Pki.patchRole(Vault::Path{"name"}, none); }, "PATCH",
+       "pki/roles/name"},
+      {[&] { return o_Pki.signVerbatim(none); }, "POST", "pki/sign-verbatim"},
+      {[&] { return o_Pki.revokeWithKey(none); }, "POST",
+       "pki/revoke-with-key"},
+      {[&] { return o_Pki.listIssuers(); }, "LIST", "pki/issuers"},
+      {[&] { return o_Pki.readIssuer(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref"},
+      {[&] { return o_Pki.updateIssuer(Vault::Path{"ref"}, none); }, "POST",
+       "pki/issuer/ref"},
+      {[&] { return o_Pki.patchIssuer(Vault::Path{"ref"}, none); }, "PATCH",
+       "pki/issuer/ref"},
+      {[&] { return o_Pki.deleteIssuer(Vault::Path{"ref"}); }, "DEL",
+       "pki/issuer/ref"},
+      {[&] { return o_Pki.readIssuerJson(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/json"},
+      {[&] { return o_Pki.readIssuerDer(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/der"},
+      {[&] { return o_Pki.readIssuerPem(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/pem"},
+      {[&] { return o_Pki.readIssuerCrl(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl"},
+      {[&] { return o_Pki.readIssuerCrlDer(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl/der"},
+      {[&] { return o_Pki.readIssuerCrlPem(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl/pem"},
+      {[&] { return o_Pki.readIssuerDeltaCrl(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl/delta"},
+      {[&] { return o_Pki.readIssuerDeltaCrlDer(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl/delta/der"},
+      {[&] { return o_Pki.readIssuerDeltaCrlPem(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/crl/delta/pem"},
+      {[&] {
+         return o_Pki.issueWithIssuer(Vault::Path{"ref"}, Vault::Path{"role"},
+                                      none);
+       },
+       "POST", "pki/issuer/ref/issue/role"},
+      {[&] {
+         return o_Pki.signWithIssuer(Vault::Path{"ref"}, Vault::Path{"role"},
+                                     none);
+       },
+       "POST", "pki/issuer/ref/sign/role"},
+      {[&] { return o_Pki.signVerbatimWithIssuer(Vault::Path{"ref"}, none); },
+       "POST", "pki/issuer/ref/sign-verbatim"},
+      {[&] {
+         return o_Pki.signVerbatimWithIssuer(Vault::Path{"ref"},
+                                             Vault::Path{"role"}, none);
+       },
+       "POST", "pki/issuer/ref/sign-verbatim/role"},
+      {[&] {
+         return o_Pki.signIntermediateWithIssuer(Vault::Path{"ref"}, none);
+       },
+       "POST", "pki/issuer/ref/sign-intermediate"},
+      {[&] { return o_Pki.signSelfIssuedWithIssuer(Vault::Path{"ref"}, none); },
+       "POST", "pki/issuer/ref/sign-self-issued"},
+      {[&] { return o_Pki.revokeIssuer(Vault::Path{"ref"}); }, "POST",
+       "pki/issuer/ref/revoke"},
+      {[&] { return o_Pki.resignCrls(Vault::Path{"ref"}, none); }, "POST",
+       "pki/issuer/ref/resign-crls"},
+      {[&] { return o_Pki.signRevocationList(Vault::Path{"ref"}, none); },
+       "POST", "pki/issuer/ref/sign-revocation-list"},
+      {[&] { return o_Pki.generateRootIssuer(Vault::Path{"type"}, none); },
+       "POST", "pki/issuers/generate/root/type"},
+      {[&] {
+         return o_Pki.generateIntermediateIssuer(Vault::Path{"type"}, none);
+       },
+       "POST", "pki/issuers/generate/intermediate/type"},
+      {[&] { return o_Pki.importIssuerBundle(none); }, "POST",
+       "pki/issuers/import/bundle"},
+      {[&] { return o_Pki.importIssuerCertificate(none); }, "POST",
+       "pki/issuers/import/cert"},
+      {[&] { return o_Pki.rotateRoot(Vault::Path{"type"}, none); }, "POST",
+       "pki/root/rotate/type"},
+      {[&] { return o_Pki.replaceRoot(none); }, "POST", "pki/root/replace"},
+      {[&] { return o_Pki.crossSignIntermediate(none); }, "POST",
+       "pki/intermediate/cross-sign"},
+      {[&] { return o_Pki.listKeys(); }, "LIST", "pki/keys"},
+      {[&] { return o_Pki.readKey(Vault::Path{"ref"}); }, "GET", "pki/key/ref"},
+      {[&] { return o_Pki.updateKey(Vault::Path{"ref"}, none); }, "POST",
+       "pki/key/ref"},
+      {[&] { return o_Pki.deleteKey(Vault::Path{"ref"}); }, "DEL",
+       "pki/key/ref"},
+      {[&] { return o_Pki.generateKey(Vault::Path{"type"}, none); }, "POST",
+       "pki/keys/generate/type"},
+      {[&] { return o_Pki.importKey(none); }, "POST", "pki/keys/import"},
+      {[&] { return o_Pki.exportKey(Vault::Path{"ref"}); }, "POST",
+       "pki/keys/ref/export"},
+      {[&] { return o_Pki.createEabToken(); }, "POST", "pki/acme/new-eab"},
+      {[&] { return o_Pki.listEabTokens(); }, "LIST", "pki/eab"},
+      {[&] { return o_Pki.deleteEabToken(Vault::Path{"id"}); }, "DEL",
+       "pki/eab/id"},
+      {[&] { return o_Pki.listAcmeAccounts(); }, "LIST",
+       "pki/acme/mgmt/account/keyid"},
+      {[&] { return o_Pki.readAcmeAccount(Vault::Path{"id"}); }, "GET",
+       "pki/acme/mgmt/account/keyid/id"},
+      {[&] { return o_Pki.updateAcmeAccount(Vault::Path{"id"}, none); }, "POST",
+       "pki/acme/mgmt/account/keyid/id"},
+      {[&] { return o_Pki.listRevocationQueue(); }, "LIST",
+       "pki/certs/revocation-queue"},
+      {[&] { return o_Pki.listUnifiedRevoked(); }, "LIST",
+       "pki/certs/unified-revoked"},
+      {[&] { return o_Pki.readCertificates(none); }, "POST", "pki/batch/certs"},
+      {[&] { return o_Pki.listCertificateMetadata(); }, "LIST",
+       "pki/cert-metadata"},
+      {[&] { return o_Pki.readCertificateMetadata(Vault::Path{"serial"}); },
+       "GET", "pki/cert-metadata/serial"},
+      {[&] { return o_Pki.createKeyExport(none); }, "POST", "pki/export"},
+      {[&] { return o_Pki.listKeyExports(); }, "LIST", "pki/export"},
+      {[&] { return o_Pki.readKeyExport(Vault::Path{"id"}); }, "GET",
+       "pki/export/id"},
+      {[&] { return o_Pki.deleteKeyExport(Vault::Path{"id"}); }, "DEL",
+       "pki/export/id"},
+      {[&] { return o_Pki.readUnifiedCrl(); }, "GET", "pki/cert/unified-crl"},
+      {[&] { return o_Pki.readUnifiedCrlDer(); }, "GET", "pki/unified-crl"},
+      {[&] { return o_Pki.readUnifiedCrlPem(); }, "GET", "pki/unified-crl/pem"},
+      {[&] { return o_Pki.readUnifiedDeltaCrl(); }, "GET",
+       "pki/cert/unified-delta-crl"},
+      {[&] { return o_Pki.readUnifiedDeltaCrlDer(); }, "GET",
+       "pki/unified-crl/delta"},
+      {[&] { return o_Pki.readUnifiedDeltaCrlPem(); }, "GET",
+       "pki/unified-crl/delta/pem"},
+      {[&] { return o_Pki.readIssuerUnifiedCrl(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/unified-crl"},
+      {[&] { return o_Pki.readIssuerUnifiedCrlDer(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/unified-crl/der"},
+      {[&] { return o_Pki.readIssuerUnifiedCrlPem(Vault::Path{"ref"}); }, "GET",
+       "pki/issuer/ref/unified-crl/pem"},
+      {[&] { return o_Pki.readIssuerUnifiedDeltaCrl(Vault::Path{"ref"}); },
+       "GET", "pki/issuer/ref/unified-crl/delta"},
+      {[&] { return o_Pki.readIssuerUnifiedDeltaCrlDer(Vault::Path{"ref"}); },
+       "GET", "pki/issuer/ref/unified-crl/delta/der"},
+      {[&] { return o_Pki.readIssuerUnifiedDeltaCrlPem(Vault::Path{"ref"}); },
+       "GET", "pki/issuer/ref/unified-crl/delta/pem"},
+      {[&] { return o_Pki.issueWithExternalPolicy(none); }, "POST",
+       "pki/external-policy/issue"},
+      {[&] {
+         return o_Pki.issueWithExternalPolicy(Vault::Path{"policy"}, none);
+       },
+       "POST", "pki/external-policy/issue/policy"},
+      {[&] { return o_Pki.signWithExternalPolicy(none); }, "POST",
+       "pki/external-policy/sign"},
+      {[&] {
+         return o_Pki.signWithExternalPolicy(Vault::Path{"policy"}, none);
+       },
+       "POST", "pki/external-policy/sign/policy"},
+      {[&] { return o_Pki.signIntermediateWithExternalPolicy(none); }, "POST",
+       "pki/external-policy/sign-intermediate"},
+      {[&] {
+         return o_Pki.signIntermediateWithExternalPolicy(Vault::Path{"policy"},
+                                                         none);
+       },
+       "POST", "pki/external-policy/sign-intermediate/policy"},
+      {[&] {
+         return o_Pki.issueWithIssuerExternalPolicy(Vault::Path{"ref"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/issue"},
+      {[&] {
+         return o_Pki.issueWithIssuerExternalPolicy(
+             Vault::Path{"ref"}, Vault::Path{"policy"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/issue/policy"},
+      {[&] {
+         return o_Pki.signWithIssuerExternalPolicy(Vault::Path{"ref"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/sign"},
+      {[&] {
+         return o_Pki.signWithIssuerExternalPolicy(Vault::Path{"ref"},
+                                                   Vault::Path{"policy"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/sign/policy"},
+      {[&] {
+         return o_Pki.signIntermediateWithIssuerExternalPolicy(
+             Vault::Path{"ref"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/sign-intermediate"},
+      {[&] {
+         return o_Pki.signIntermediateWithIssuerExternalPolicy(
+             Vault::Path{"ref"}, Vault::Path{"policy"}, none);
+       },
+       "POST", "pki/issuer/ref/external-policy/sign-intermediate/policy"},
+      {[&] { return o_Pki.readEstConfiguration(); }, "GET", "pki/config/est"},
+      {[&] { return o_Pki.configureEst(none); }, "POST", "pki/config/est"},
+      {[&] { return o_Pki.readCmpConfiguration(); }, "GET", "pki/config/cmp"},
+      {[&] { return o_Pki.configureCmp(none); }, "POST", "pki/config/cmp"},
+      {[&] { return o_Pki.readScepConfiguration(); }, "GET", "pki/config/scep"},
+      {[&] { return o_Pki.configureScep(none); }, "POST", "pki/config/scep"},
+      {[&] { return o_Transit.rotateKey(Vault::Path{"name"}, none); }, "POST",
+       "transit/keys/name/rotate"},
+      {[&] { return o_Transit.importKey(Vault::Path{"name"}, none); }, "POST",
+       "transit/keys/name/import"},
+      {[&] { return o_Transit.importKeyVersion(Vault::Path{"name"}, none); },
+       "POST", "transit/keys/name/import_version"},
+      {[&] { return o_Transit.generateCsr(Vault::Path{"name"}, none); }, "POST",
+       "transit/keys/name/csr"},
+      {[&] { return o_Transit.setCertificate(Vault::Path{"name"}, none); },
+       "POST", "transit/keys/name/set-certificate"},
+      {[&] { return o_Transit.readWrappingKey(); }, "GET",
+       "transit/wrapping_key"},
+      {[&] {
+         return o_Transit.byokExport(Vault::Path{"destination"},
+                                     Vault::Path{"source"});
+       },
+       "GET", "transit/byok-export/destination/source"},
+      {[&] {
+         return o_Transit.byokExport(Vault::Path{"destination"},
+                                     Vault::Path{"source"},
+                                     Vault::Path{"version"});
+       },
+       "GET", "transit/byok-export/destination/source/version"},
+      {[&] { return o_Transit.readKeysConfiguration(); }, "GET",
+       "transit/config/keys"},
+      {[&] { return o_Transit.configureKeys(none); }, "POST",
+       "transit/config/keys"},
+      {[&] {
+         return o_Transit.generateDataKeys(Vault::Path{"type"},
+                                           Vault::Path{"name"}, none);
+       },
+       "POST", "transit/datakeys/type/name"},
+      {[&] {
+         return o_Transit.generateDerivedKeys(Vault::Path{"type"},
+                                              Vault::Path{"name"}, none);
+       },
+       "POST", "transit/derivedkeys/type/name"},
+      {[&] {
+         return o_Transit.generateRandomBytes(Vault::Path{"source"}, none);
+       },
+       "POST", "transit/random/source"},
+      {[&] { return o_Transit.hash(none); }, "POST", "transit/hash"},
+      {[&] { return o_Transit.hmac(Vault::Path{"name"}, none); }, "POST",
+       "transit/hmac/name"},
+      {[&] { return o_Transit.restore(none); }, "POST", "transit/restore"},
+      {[&] { return o_Transit.cmac(Vault::Path{"name"}, none); }, "POST",
+       "transit/cmac/name"},
+      {[&] { return o_Transit.rotateKeyAlgorithm(Vault::Path{"name"}, none); },
+       "POST", "transit/keys/name/algorithm"},
+      {[&] {
+         return o_Transit.readKeyVersion(Vault::Path{"name"},
+                                         Vault::Path{"version"});
+       },
+       "GET", "transit/keys/name/version"},
+      {[&] {
+         return o_AWS_Secrets.generateCredentials(Vault::Path{"name"}, none);
+       },
+       "POST", "aws/creds/name"},
+      {[&] {
+         return o_AWS_Secrets.createStaticRole(Vault::Path{"name"}, none);
+       },
+       "POST", "aws/static-roles/name"},
+      {[&] {
+         return o_AWS_Secrets.updateStaticRole(Vault::Path{"name"}, none);
+       },
+       "POST", "aws/static-roles/name"},
+      {[&] { return o_AWS_Secrets.readStaticRole(Vault::Path{"name"}); }, "GET",
+       "aws/static-roles/name"},
+      {[&] { return o_AWS_Secrets.listStaticRoles(); }, "LIST",
+       "aws/static-roles"},
+      {[&] { return o_AWS_Secrets.deleteStaticRole(Vault::Path{"name"}); },
+       "DEL", "aws/static-roles/name"},
+      {[&] { return o_AWS_Secrets.readStaticCredentials(Vault::Path{"name"}); },
+       "GET", "aws/static-creds/name"},
+      {[&] { return o_Azure_Secrets.readRole(Vault::Path{"name"}); }, "GET",
+       "azure/roles/name"},
+      {[&] { return o_Azure_Secrets.deleteRole(Vault::Path{"name"}); }, "DEL",
+       "azure/roles/name"},
+      {[&] { return o_Azure_Secrets.rotateRoot(); }, "POST",
+       "azure/rotate-root"},
+      {[&] {
+         return o_Azure_Secrets.createStaticRole(Vault::Path{"name"}, none);
+       },
+       "POST", "azure/static-roles/name"},
+      {[&] {
+         return o_Azure_Secrets.updateStaticRole(Vault::Path{"name"}, none);
+       },
+       "POST", "azure/static-roles/name"},
+      {[&] {
+         return o_Azure_Secrets.importStaticRole(Vault::Path{"name"}, none);
+       },
+       "POST", "azure/static-roles/name/import"},
+      {[&] { return o_Azure_Secrets.readStaticRole(Vault::Path{"name"}); },
+       "GET", "azure/static-roles/name"},
+      {[&] { return o_Azure_Secrets.listStaticRoles(); }, "LIST",
+       "azure/static-roles"},
+      {[&] { return o_Azure_Secrets.deleteStaticRole(Vault::Path{"name"}); },
+       "DEL", "azure/static-roles/name"},
+      {[&] {
+         return o_Azure_Secrets.readStaticCredentials(Vault::Path{"name"});
+       },
+       "GET", "azure/static-creds/name"},
+      {[&] {
+         return o_Azure_Secrets.generateStaticCredentialsToken(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "azure/static-creds/name/token"},
+      {[&] { return o_Azure_Secrets.rotateRole(Vault::Path{"name"}); }, "POST",
+       "azure/rotate-role/name"},
+      {[&] { return o_AliCloud_Secrets.deleteConfig(); }, "DEL",
+       "alicloud/config"},
+      {[&] { return o_Consul.readConfiguration(); }, "GET",
+       "consul/config/access"},
+      {[&] { return o_Database.reloadPlugin(Vault::Path{"plugin"}); }, "POST",
+       "database/reload/plugin"},
+      {[&] { return o_Database.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "database/roles/name"},
+      {[&] { return o_Database.updateStaticRole(Vault::Path{"name"}, none); },
+       "POST", "database/static-roles/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.generateRolesetToken(Vault::Path{"name"});
+       },
+       "GET", "gcp/roleset/name/token"},
+      {[&] {
+         return o_GoogleCloud_Secrets.generateRolesetKey(Vault::Path{"name"},
+                                                         none);
+       },
+       "POST", "gcp/roleset/name/key"},
+      {[&] {
+         return o_GoogleCloud_Secrets.createStaticAccount(Vault::Path{"name"},
+                                                          none);
+       },
+       "POST", "gcp/static-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.updateStaticAccount(Vault::Path{"name"},
+                                                          none);
+       },
+       "POST", "gcp/static-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.readStaticAccount(Vault::Path{"name"});
+       },
+       "GET", "gcp/static-account/name"},
+      {[&] { return o_GoogleCloud_Secrets.listStaticAccounts(); }, "LIST",
+       "gcp/static-accounts"},
+      {[&] {
+         return o_GoogleCloud_Secrets.deleteStaticAccount(Vault::Path{"name"});
+       },
+       "DEL", "gcp/static-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.rotateStaticAccountKey(
+             Vault::Path{"name"});
+       },
+       "POST", "gcp/static-account/name/rotate-key"},
+      {[&] {
+         return o_GoogleCloud_Secrets.generateStaticAccountToken(
+             Vault::Path{"name"});
+       },
+       "GET", "gcp/static-account/name/token"},
+      {[&] {
+         return o_GoogleCloud_Secrets.generateStaticAccountKey(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "gcp/static-account/name/key"},
+      {[&] {
+         return o_GoogleCloud_Secrets.createImpersonatedAccount(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "gcp/impersonated-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.updateImpersonatedAccount(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "gcp/impersonated-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.readImpersonatedAccount(
+             Vault::Path{"name"});
+       },
+       "GET", "gcp/impersonated-account/name"},
+      {[&] { return o_GoogleCloud_Secrets.listImpersonatedAccounts(); }, "LIST",
+       "gcp/impersonated-accounts"},
+      {[&] {
+         return o_GoogleCloud_Secrets.deleteImpersonatedAccount(
+             Vault::Path{"name"});
+       },
+       "DEL", "gcp/impersonated-account/name"},
+      {[&] {
+         return o_GoogleCloud_Secrets.generateImpersonatedAccountToken(
+             Vault::Path{"name"});
+       },
+       "GET", "gcp/impersonated-account/name/token"},
+      {[&] { return o_GoogleCloudKms.readPublicKey(Vault::Path{"key"}); },
+       "GET", "gcpkms/pubkey/key"},
+      {[&] { return o_MongoDBAtlas.readConfiguration(); }, "GET",
+       "mongodbatlas/config"},
+      {[&] { return o_Nomad.deleteAccessConfiguration(); }, "DEL",
+       "nomad/config/access"},
+      {[&] { return o_RabbitMq.readLeaseConfiguration(); }, "GET",
+       "rabbitmq/config/lease"},
+      {[&] { return o_RabbitMq.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "rabbitmq/roles/name"},
+      {[&] { return o_RabbitMq.listRoles(); }, "LIST", "rabbitmq/roles"},
+      {[&] { return o_SSH.readCAConfiguration(); }, "GET", "ssh/config/ca"},
+      {[&] { return o_SSH.issue(Vault::Path{"role"}, none); }, "POST",
+       "ssh/issue/role"},
+      {[&] { return o_SSH.tidyDynamicKeys(); }, "DEL", "ssh/tidy/dynamic-keys"},
+      {[&] { return o_ActiveDirectory.rotateRole(Vault::Path{"name"}); },
+       "POST", "ad/rotate-role/name"},
+      {[&] { return o_OpenLDAP.updateStaticRole(Vault::Path{"name"}, none); },
+       "POST", "openldap/static-role/name"},
+      {[&] { return o_OpenLDAP.createRole(Vault::Path{"name"}, none); }, "POST",
+       "openldap/role/name"},
+      {[&] { return o_OpenLDAP.updateRole(Vault::Path{"name"}, none); }, "POST",
+       "openldap/role/name"},
+      {[&] { return o_OpenLDAP.readRole(Vault::Path{"name"}); }, "GET",
+       "openldap/role/name"},
+      {[&] { return o_OpenLDAP.listRoles(); }, "LIST", "openldap/role"},
+      {[&] { return o_OpenLDAP.deleteRole(Vault::Path{"name"}); }, "DEL",
+       "openldap/role/name"},
+      {[&] { return o_OpenLDAP.generateCredentials(Vault::Path{"name"}); },
+       "GET", "openldap/creds/name"},
+      {[&] { return o_OpenLDAP.listLibrarySets(); }, "LIST",
+       "openldap/library"},
+      {[&] { return o_OpenLDAP.createLibrarySet(Vault::Path{"name"}, none); },
+       "POST", "openldap/library/name"},
+      {[&] { return o_OpenLDAP.updateLibrarySet(Vault::Path{"name"}, none); },
+       "POST", "openldap/library/name"},
+      {[&] { return o_OpenLDAP.readLibrarySet(Vault::Path{"name"}); }, "GET",
+       "openldap/library/name"},
+      {[&] { return o_OpenLDAP.deleteLibrarySet(Vault::Path{"name"}); }, "DEL",
+       "openldap/library/name"},
+      {[&] { return o_OpenLDAP.checkOut(Vault::Path{"name"}, none); }, "POST",
+       "openldap/library/name/check-out"},
+      {[&] { return o_OpenLDAP.checkIn(Vault::Path{"name"}, none); }, "POST",
+       "openldap/library/name/check-in"},
+      {[&] { return o_OpenLDAP.manageCheckIn(Vault::Path{"name"}, none); },
+       "POST", "openldap/library/manage/name/check-in"},
+      {[&] { return o_OpenLDAP.readLibrarySetStatus(Vault::Path{"name"}); },
+       "GET", "openldap/library/name/status"},
+      {[&] { return o_OpenLDAP.unlockStaticRole(Vault::Path{"name"}); }, "PUT",
+       "openldap/static-role/name/unlock"},
+      {[&] { return o_OpenLDAP.readStaticMigration(none); }, "GET",
+       "openldap/static-migration"},
+      {[&] { return o_OpenLDAP.startStaticMigration(none); }, "POST",
+       "openldap/static-migration"},
+      {[&] { return o_OpenLDAP.stopStaticMigration(); }, "POST",
+       "openldap/static-migration/stop"},
+      {[&] { return o_OpenLDAP.runHealthCheck(); }, "POST",
+       "openldap/config/health-check/exec"},
+      {[&] { return o_OpenLDAP.readLastHealthCheck(); }, "GET",
+       "openldap/config/health-check/last"},
+      {[&] { return o_OpenLDAP.runStaticRoleHealthCheck(Vault::Path{"name"}); },
+       "POST", "openldap/static-role/name/health-check/exec"},
+      {[&] {
+         return o_OpenLDAP.readLastStaticRoleHealthCheck(Vault::Path{"name"});
+       },
+       "GET", "openldap/static-role/name/health-check/last"},
+      {[&] {
+         return o_Kmip.lookupCredential(Vault::Path{"scope"},
+                                        Vault::Path{"role"}, none);
+       },
+       "GET", "kmip/scope/scope/role/role/credential/lookup"},
+      {[&] { return o_Kmip.deleteScope(Vault::Path{"scope"}, none); }, "DEL",
+       "kmip/scope/scope"},
+      {[&] { return o_Kmip.readCa(Vault::Path{"name"}); }, "GET",
+       "kmip/ca/name"},
+      {[&] { return o_Kmip.generateCa(Vault::Path{"name"}, none); }, "POST",
+       "kmip/ca/name/generate"},
+      {[&] { return o_Kmip.importCa(Vault::Path{"name"}, none); }, "POST",
+       "kmip/ca/name/import"},
+      {[&] { return o_Kmip.updateCa(Vault::Path{"name"}, none); }, "POST",
+       "kmip/ca/name"},
+      {[&] { return o_Kmip.listCas(); }, "LIST", "kmip/ca"},
+      {[&] { return o_Kmip.deleteCa(Vault::Path{"name"}); }, "DEL",
+       "kmip/ca/name"},
+      {[&] { return o_Kmip.createListener(Vault::Path{"name"}, none); }, "POST",
+       "kmip/listener/name"},
+      {[&] { return o_Kmip.updateListener(Vault::Path{"name"}, none); }, "POST",
+       "kmip/listener/name"},
+      {[&] { return o_Kmip.readListener(Vault::Path{"name"}); }, "GET",
+       "kmip/listener/name"},
+      {[&] { return o_Kmip.listListeners(); }, "LIST", "kmip/listener"},
+      {[&] { return o_Kmip.deleteListener(Vault::Path{"name"}); }, "DEL",
+       "kmip/listener/name"},
+      {[&] { return o_Kmip.listTemplates(); }, "LIST", "kmip/template"},
+      {[&] { return o_Kmip.readTemplate(Vault::Path{"name"}); }, "GET",
+       "kmip/template/name"},
+      {[&] {
+         return o_Transform.decode(Vault::Path{"role"}, Vault::Path{"format"},
+                                   none);
+       },
+       "POST", "transform/decode/role/format"},
+      {[&] { return o_Transform.lookupTokens(Vault::Path{"role"}, none); },
+       "POST", "transform/tokens/role"},
+      {[&] { return o_Transform.deleteTokens(Vault::Path{"role"}, none); },
+       "DEL", "transform/tokens/role"},
+      {[&] { return o_Transform.deleteTokenized(Vault::Path{"role"}, none); },
+       "DEL", "transform/tokenized/role"},
+      {[&] { return o_Transform.rewrap(Vault::Path{"role"}, none); }, "POST",
+       "transform/rewrap/role"},
+      {[&] { return o_Transform.readWrappingKey(); }, "GET",
+       "transform/wrapping_key"},
+      {[&] {
+         return o_Transform.importFPETransformation(Vault::Path{"name"}, none);
+       },
+       "POST", "transform/transformations/fpe/name/import"},
+      {[&] {
+         return o_Transform.importTokenizationTransformation(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "transform/transformations/tokenization/name/import"},
+      {[&] {
+         return o_Transform.importTokenizationTransformationVersion(
+             Vault::Path{"name"}, none);
+       },
+       "POST", "transform/transformations/tokenization/name/import_version"},
+      {[&] {
+         return o_Transform.snapshotTokenization(Vault::Path{"name"}, none);
+       },
+       "POST", "transform/transformations/tokenization/snapshot/name"},
+      {[&] {
+         return o_Transform.restoreTokenization(Vault::Path{"name"}, none);
+       },
+       "POST", "transform/transformations/tokenization/restore/name"},
+      {[&] {
+         return o_Transform.exportDecodedTokenization(Vault::Path{"name"},
+                                                      none);
+       },
+       "POST", "transform/transformations/tokenization/export-decoded/name"},
+      {[&] { return o_Transform.listTokenizationKeys(); }, "LIST",
+       "transform/tokenization/keys"},
+      {[&] { return o_Transform.readTokenizationKey(Vault::Path{"name"}); },
+       "GET", "transform/tokenization/keys/name"},
+      {[&] {
+         return o_Transform.configureTokenizationKey(Vault::Path{"name"}, none);
+       },
+       "POST", "transform/tokenization/keys/name/config"},
+      {[&] { return o_Transform.rotateTokenizationKey(Vault::Path{"name"}); },
+       "POST", "transform/tokenization/keys/name/rotate"},
+      {[&] {
+         return o_Transform.trimTokenizationKey(Vault::Path{"name"}, none);
+       },
+       "POST", "transform/tokenization/keys/name/trim"},
+      {[&] { return o_KubernetesSecrets.check(); }, "GET", "kubernetes/check"},
+      {[&] { return o_KubernetesSecrets.configure(none); }, "POST",
+       "kubernetes/config"},
+      {[&] { return o_KubernetesSecrets.readConfiguration(); }, "GET",
+       "kubernetes/config"},
+      {[&] { return o_KubernetesSecrets.deleteConfiguration(); }, "DEL",
+       "kubernetes/config"},
+      {[&] {
+         return o_KubernetesSecrets.createRole(Vault::Path{"name"}, none);
+       },
+       "POST", "kubernetes/roles/name"},
+      {[&] {
+         return o_KubernetesSecrets.updateRole(Vault::Path{"name"}, none);
+       },
+       "POST", "kubernetes/roles/name"},
+      {[&] { return o_KubernetesSecrets.readRole(Vault::Path{"name"}); }, "GET",
+       "kubernetes/roles/name"},
+      {[&] { return o_KubernetesSecrets.listRoles(); }, "LIST",
+       "kubernetes/roles"},
+      {[&] { return o_KubernetesSecrets.deleteRole(Vault::Path{"name"}); },
+       "DEL", "kubernetes/roles/name"},
+      {[&] {
+         return o_KubernetesSecrets.generateCredentials(Vault::Path{"name"},
+                                                        none);
+       },
+       "POST", "kubernetes/creds/name"},
+      {[&] { return o_TerraformCloud.configure(none); }, "POST",
+       "terraform/config"},
+      {[&] { return o_TerraformCloud.readConfiguration(); }, "GET",
+       "terraform/config"},
+      {[&] { return o_TerraformCloud.deleteConfiguration(); }, "DEL",
+       "terraform/config"},
+      {[&] { return o_TerraformCloud.rotateRoot(); }, "POST",
+       "terraform/rotate-root"},
+      {[&] { return o_TerraformCloud.createRole(Vault::Path{"name"}, none); },
+       "POST", "terraform/role/name"},
+      {[&] { return o_TerraformCloud.updateRole(Vault::Path{"name"}, none); },
+       "POST", "terraform/role/name"},
+      {[&] { return o_TerraformCloud.readRole(Vault::Path{"name"}); }, "GET",
+       "terraform/role/name"},
+      {[&] { return o_TerraformCloud.listRoles(); }, "LIST", "terraform/role"},
+      {[&] { return o_TerraformCloud.deleteRole(Vault::Path{"name"}); }, "DEL",
+       "terraform/role/name"},
+      {[&] { return o_TerraformCloud.rotateRole(Vault::Path{"name"}); }, "POST",
+       "terraform/rotate-role/name"},
+      {[&] {
+         return o_TerraformCloud.generateCredentials(Vault::Path{"name"});
+       },
+       "GET", "terraform/creds/name"},
+      {[&] { return o_KeyManagement.createKey(Vault::Path{"name"}, none); },
+       "POST", "keymgmt/key/name"},
+      {[&] { return o_KeyManagement.updateKey(Vault::Path{"name"}, none); },
+       "POST", "keymgmt/key/name"},
+      {[&] { return o_KeyManagement.readKey(Vault::Path{"name"}); }, "GET",
+       "keymgmt/key/name"},
+      {[&] { return o_KeyManagement.listKeys(); }, "LIST", "keymgmt/key"},
+      {[&] { return o_KeyManagement.deleteKey(Vault::Path{"name"}); }, "DEL",
+       "keymgmt/key/name"},
+      {[&] { return o_KeyManagement.rotateKey(Vault::Path{"name"}); }, "POST",
+       "keymgmt/key/name/rotate"},
+      {[&] { return o_KeyManagement.listKeyProviders(Vault::Path{"name"}); },
+       "LIST", "keymgmt/key/name/kms"},
+      {[&] {
+         return o_KeyManagement.createProvider(Vault::Path{"name"}, none);
+       },
+       "POST", "keymgmt/kms/name"},
+      {[&] {
+         return o_KeyManagement.updateProvider(Vault::Path{"name"}, none);
+       },
+       "POST", "keymgmt/kms/name"},
+      {[&] { return o_KeyManagement.readProvider(Vault::Path{"name"}); }, "GET",
+       "keymgmt/kms/name"},
+      {[&] { return o_KeyManagement.listProviders(); }, "LIST", "keymgmt/kms"},
+      {[&] { return o_KeyManagement.deleteProvider(Vault::Path{"name"}); },
+       "DEL", "keymgmt/kms/name"},
+      {[&] {
+         return o_KeyManagement.distributeKey(Vault::Path{"name"},
+                                              Vault::Path{"key"}, none);
+       },
+       "POST", "keymgmt/kms/name/key/key"},
+      {[&] {
+         return o_KeyManagement.readDistributedKey(Vault::Path{"name"},
+                                                   Vault::Path{"key"});
+       },
+       "GET", "keymgmt/kms/name/key/key"},
+      {[&] { return o_KeyManagement.listDistributedKeys(Vault::Path{"name"}); },
+       "LIST", "keymgmt/kms/name/key"},
+      {[&] {
+         return o_KeyManagement.removeDistributedKey(Vault::Path{"name"},
+                                                     Vault::Path{"key"});
+       },
+       "DEL", "keymgmt/kms/name/key/key"},
+      {[&] { return o_Identity_Mfa.listMethods(); }, "LIST",
+       "identity/mfa/method"},
+      {[&] { return o_Identity_Mfa.readMethod(Vault::Path{"id"}); }, "GET",
+       "identity/mfa/method/id"},
+      {[&] { return o_Identity_Mfa.listMethods(Vault::Path{"type"}); }, "LIST",
+       "identity/mfa/method/type"},
+      {[&] { return o_Identity_Mfa.createMethod(Vault::Path{"type"}, none); },
+       "POST", "identity/mfa/method/type"},
+      {[&] {
+         return o_Identity_Mfa.readMethod(Vault::Path{"type"},
+                                          Vault::Path{"id"});
+       },
+       "GET", "identity/mfa/method/type/id"},
+      {[&] {
+         return o_Identity_Mfa.updateMethod(Vault::Path{"type"},
+                                            Vault::Path{"id"}, none);
+       },
+       "POST", "identity/mfa/method/type/id"},
+      {[&] {
+         return o_Identity_Mfa.deleteMethod(Vault::Path{"type"},
+                                            Vault::Path{"id"});
+       },
+       "DEL", "identity/mfa/method/type/id"},
+      {[&] { return o_Identity_Mfa.generateTotp(none); }, "POST",
+       "identity/mfa/method/totp/generate"},
+      {[&] { return o_Identity_Mfa.adminGenerateTotp(none); }, "POST",
+       "identity/mfa/method/totp/admin-generate"},
+      {[&] { return o_Identity_Mfa.adminDestroyTotp(none); }, "POST",
+       "identity/mfa/method/totp/admin-destroy"},
+      {[&] { return o_Identity_Mfa.listLoginEnforcements(); }, "LIST",
+       "identity/mfa/login-enforcement"},
+      {[&] { return o_Identity_Mfa.readLoginEnforcement(Vault::Path{"name"}); },
+       "GET", "identity/mfa/login-enforcement/name"},
+      {[&] {
+         return o_Identity_Mfa.createLoginEnforcement(Vault::Path{"name"},
+                                                      none);
+       },
+       "POST", "identity/mfa/login-enforcement/name"},
+      {[&] {
+         return o_Identity_Mfa.updateLoginEnforcement(Vault::Path{"name"},
+                                                      none);
+       },
+       "POST", "identity/mfa/login-enforcement/name"},
+      {[&] {
+         return o_Identity_Mfa.deleteLoginEnforcement(Vault::Path{"name"});
+       },
+       "DEL", "identity/mfa/login-enforcement/name"},
+      {[&] {
+         return o_Identity_OidcProvider.createProvider(Vault::Path{"name"},
+                                                       none);
+       },
+       "POST", "identity/oidc/provider/name"},
+      {[&] {
+         return o_Identity_OidcProvider.updateProvider(Vault::Path{"name"},
+                                                       none);
+       },
+       "POST", "identity/oidc/provider/name"},
+      {[&] {
+         return o_Identity_OidcProvider.readProvider(Vault::Path{"name"});
+       },
+       "GET", "identity/oidc/provider/name"},
+      {[&] { return o_Identity_OidcProvider.listProviders(); }, "LIST",
+       "identity/oidc/provider"},
+      {[&] {
+         return o_Identity_OidcProvider.deleteProvider(Vault::Path{"name"});
+       },
+       "DEL", "identity/oidc/provider/name"},
+      {[&] {
+         return o_Identity_OidcProvider.createScope(Vault::Path{"name"}, none);
+       },
+       "POST", "identity/oidc/scope/name"},
+      {[&] {
+         return o_Identity_OidcProvider.updateScope(Vault::Path{"name"}, none);
+       },
+       "POST", "identity/oidc/scope/name"},
+      {[&] { return o_Identity_OidcProvider.readScope(Vault::Path{"name"}); },
+       "GET", "identity/oidc/scope/name"},
+      {[&] { return o_Identity_OidcProvider.listScopes(); }, "LIST",
+       "identity/oidc/scope"},
+      {[&] { return o_Identity_OidcProvider.deleteScope(Vault::Path{"name"}); },
+       "DEL", "identity/oidc/scope/name"},
+      {[&] {
+         return o_Identity_OidcProvider.createClient(Vault::Path{"name"}, none);
+       },
+       "POST", "identity/oidc/client/name"},
+      {[&] {
+         return o_Identity_OidcProvider.updateClient(Vault::Path{"name"}, none);
+       },
+       "POST", "identity/oidc/client/name"},
+      {[&] { return o_Identity_OidcProvider.readClient(Vault::Path{"name"}); },
+       "GET", "identity/oidc/client/name"},
+      {[&] { return o_Identity_OidcProvider.listClients(); }, "LIST",
+       "identity/oidc/client"},
+      {[&] {
+         return o_Identity_OidcProvider.deleteClient(Vault::Path{"name"});
+       },
+       "DEL", "identity/oidc/client/name"},
+      {[&] {
+         return o_Identity_OidcProvider.createAssignment(Vault::Path{"name"},
+                                                         none);
+       },
+       "POST", "identity/oidc/assignment/name"},
+      {[&] {
+         return o_Identity_OidcProvider.updateAssignment(Vault::Path{"name"},
+                                                         none);
+       },
+       "POST", "identity/oidc/assignment/name"},
+      {[&] {
+         return o_Identity_OidcProvider.readAssignment(Vault::Path{"name"});
+       },
+       "GET", "identity/oidc/assignment/name"},
+      {[&] { return o_Identity_OidcProvider.listAssignments(); }, "LIST",
+       "identity/oidc/assignment"},
+      {[&] {
+         return o_Identity_OidcProvider.deleteAssignment(Vault::Path{"name"});
+       },
+       "DEL", "identity/oidc/assignment/name"},
+      {[&] { return o_Identity_OidcProvider.listProviders(none); }, "LIST",
+       "identity/oidc/provider"},
+      {[&] {
+         return o_Identity_OidcProvider.readProviderOpenIdConfiguration(
+             Vault::Path{"name"});
+       },
+       "GET", "identity/oidc/provider/name/.well-known/openid-configuration"},
+      {[&] {
+         return o_Identity_OidcProvider.readProviderKeys(Vault::Path{"name"});
+       },
+       "GET", "identity/oidc/provider/name/.well-known/keys"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
+TEST_CASE("Secrets engines#take a custom mount path") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  // Leading and trailing slashes on the mount are ignored.
+  const Vault::SecretMount mount{"/team/engine/"};
+  {
+    Vault::Transit m_Transit(vaultClient, mount);
+    REQUIRE(m_Transit.rotateKey(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/keys/name/rotate"));
+  }
+  {
+    Vault::AWS::Secrets m_AWS_Secrets(vaultClient, mount);
+    REQUIRE(m_AWS_Secrets.generateCredentials(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/creds/name"));
+  }
+  {
+    Vault::Azure::Secrets m_Azure_Secrets(vaultClient, mount);
+    REQUIRE(m_Azure_Secrets.readRole(Vault::Path{"name"}));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/roles/name"));
+  }
+  {
+    Vault::AliCloud::Secrets m_AliCloud_Secrets(vaultClient, mount);
+    REQUIRE(m_AliCloud_Secrets.deleteConfig());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config"));
+  }
+  {
+    Vault::Consul m_Consul(vaultClient, mount);
+    REQUIRE(m_Consul.readConfiguration());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config/access"));
+  }
+  {
+    Vault::Database m_Database(vaultClient, mount);
+    REQUIRE(m_Database.reloadPlugin(Vault::Path{"plugin"}));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/reload/plugin"));
+  }
+  {
+    Vault::GoogleCloud::Secrets m_GoogleCloud_Secrets(vaultClient, mount);
+    REQUIRE(m_GoogleCloud_Secrets.generateRolesetToken(Vault::Path{"name"}));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/roleset/name/token"));
+  }
+  {
+    Vault::GoogleCloudKms m_GoogleCloudKms(vaultClient, mount);
+    REQUIRE(m_GoogleCloudKms.readPublicKey(Vault::Path{"key"}));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/pubkey/key"));
+  }
+  {
+    Vault::MongoDBAtlas m_MongoDBAtlas(vaultClient, mount);
+    REQUIRE(m_MongoDBAtlas.readConfiguration());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config"));
+  }
+  {
+    Vault::Nomad m_Nomad(vaultClient, mount);
+    REQUIRE(m_Nomad.deleteAccessConfiguration());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config/access"));
+  }
+  {
+    Vault::RabbitMq m_RabbitMq(vaultClient, mount);
+    REQUIRE(m_RabbitMq.readLeaseConfiguration());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config/lease"));
+  }
+  {
+    Vault::SSH m_SSH(vaultClient, mount);
+    REQUIRE(m_SSH.readCAConfiguration());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config/ca"));
+  }
+  {
+    Vault::ActiveDirectory m_ActiveDirectory(vaultClient, mount);
+    REQUIRE(m_ActiveDirectory.rotateRole(Vault::Path{"name"}));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/rotate-role/name"));
+  }
+  {
+    Vault::OpenLDAP m_OpenLDAP(vaultClient, mount);
+    REQUIRE(m_OpenLDAP.updateStaticRole(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/static-role/name"));
+  }
+  {
+    Vault::Kmip m_Kmip(vaultClient, mount);
+    REQUIRE(m_Kmip.lookupCredential(Vault::Path{"scope"}, Vault::Path{"role"},
+                                    none));
+    REQUIRE(httpClient.lastUrl() ==
+            url("team/engine/scope/scope/role/role/credential/lookup"));
+  }
+  {
+    Vault::Transform m_Transform(vaultClient, mount);
+    REQUIRE(
+        m_Transform.decode(Vault::Path{"role"}, Vault::Path{"format"}, none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/decode/role/format"));
+  }
+  {
+    Vault::KubernetesSecrets m_KubernetesSecrets(vaultClient, mount);
+    REQUIRE(m_KubernetesSecrets.check());
+    REQUIRE(httpClient.lastUrl() == url("team/engine/check"));
+  }
+  {
+    Vault::TerraformCloud m_TerraformCloud(vaultClient, mount);
+    REQUIRE(m_TerraformCloud.configure(none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/config"));
+  }
+  {
+    Vault::KeyManagement m_KeyManagement(vaultClient, mount);
+    REQUIRE(m_KeyManagement.createKey(Vault::Path{"name"}, none));
+    REQUIRE(httpClient.lastUrl() == url("team/engine/key/name"));
+  }
+}
+
+TEST_CASE("Secrets engines#requests that went to the wrong path") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  const Vault::Path name{"n"};
+
+  // The base URL was joined to the path without a slash.
+  REQUIRE(Vault::SSH(vaultClient).readRole(name));
+  REQUIRE(httpClient.lastUrl() == url("ssh/roles/n"));
+  Vault::AliCloud::Secrets alicloud(vaultClient);
+  REQUIRE(alicloud.readConfig());
+  REQUIRE(httpClient.lastUrl() == url("alicloud/config"));
+  REQUIRE(alicloud.listRoles());
+  REQUIRE(httpClient.lastMethod() == "LIST");
+  REQUIRE(httpClient.lastUrl() == url("alicloud/role"));
+
+  REQUIRE(Vault::Nomad(vaultClient).configureLease(none));
+  REQUIRE(httpClient.lastUrl() == url("nomad/config/lease"));
+
+  Vault::OpenLDAP ldap(vaultClient);
+  REQUIRE(ldap.listStaticRoles());
+  REQUIRE(httpClient.lastMethod() == "LIST");
+  REQUIRE(httpClient.lastUrl() == url("openldap/static-role"));
+  REQUIRE(ldap.deleteStaticRole(name));
+  REQUIRE(httpClient.lastUrl() == url("openldap/static-role/n"));
+
+  Vault::Kmip kmip(vaultClient);
+  REQUIRE(kmip.signCsr(Vault::Path{"s"}, Vault::Path{"r"}, none));
+  REQUIRE(httpClient.lastUrl() == url("kmip/scope/s/role/r/credential/sign"));
+  REQUIRE(kmip.revokeCredential(Vault::Path{"s"}, Vault::Path{"r"}, none));
+  REQUIRE(httpClient.lastUrl() == url("kmip/scope/s/role/r/credential/revoke"));
+
+  Vault::Transform transform(vaultClient);
+  REQUIRE(transform.createFPETransformation(name, none));
+  REQUIRE(httpClient.lastUrl() == url("transform/transformations/fpe/n"));
+  REQUIRE(transform.createMaskingTransformation(name, none));
+  REQUIRE(httpClient.lastUrl() == url("transform/transformations/masking/n"));
+  REQUIRE(transform.createTokenizationTransformation(name, none));
+  REQUIRE(httpClient.lastUrl() ==
+          url("transform/transformations/tokenization/n"));
+  REQUIRE(transform.createTokenizationStore(name, none));
+  REQUIRE(httpClient.lastUrl() == url("transform/stores/n"));
+  REQUIRE(transform.createStoreSchema(name, none));
+  REQUIRE(httpClient.lastUrl() == url("transform/stores/n/schema"));
+  REQUIRE(transform.listStores());
+  REQUIRE(httpClient.lastUrl() == url("transform/stores"));
+
+  // The default mount lost its slash: /v1secret/delete/...
+  Vault::KeyValue kv(vaultClient);
+  REQUIRE(kv.del(name, {1}));
+  REQUIRE(httpClient.lastUrl() == url("secret/delete/n"));
+  REQUIRE(kv.destroy(name, {1}));
+  REQUIRE(httpClient.lastUrl() == url("secret/destroy/n"));
+  REQUIRE(kv.undelete(name, {1}));
+  REQUIRE(httpClient.lastUrl() == url("secret/undelete/n"));
+  REQUIRE(kv.readConfig());
+  REQUIRE(httpClient.lastUrl() == url("secret/config"));
+
+  // A mount given with slashes, as the README's example does, gave /v1//test.
+  Vault::KeyValue slashed(vaultClient, Vault::SecretMount{"/test"});
+  REQUIRE(slashed.read(name));
+  REQUIRE(httpClient.lastUrl() == url("test/data/n"));
+  REQUIRE(Vault::Pki(vaultClient, Vault::SecretMount{"/pki/"}).listRoles());
+  REQUIRE(httpClient.lastUrl() == url("pki/roles"));
+}
+
+TEST_CASE("KeyValue#patch and subkeys") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  Vault::KeyValue kv(vaultClient);
+  const Vault::Path name{"n"};
+
+  REQUIRE(kv.patch(name, {{"foo", "bar"}}));
+  REQUIRE(httpClient.lastMethod() == "PATCH");
+  REQUIRE(httpClient.lastUrl() == url("secret/data/n"));
+  REQUIRE(httpClient.lastBody() == R"({"data":{"foo":"bar"}})");
+
+  REQUIRE(kv.patchMetadata(name, {{"max_versions", 5}}));
+  REQUIRE(httpClient.lastMethod() == "PATCH");
+  REQUIRE(httpClient.lastUrl() == url("secret/metadata/n"));
+
+  REQUIRE(kv.readSubkeys(name, {{"depth", 1}}));
+  REQUIRE(httpClient.lastMethod() == "GET");
+  REQUIRE(httpClient.lastUrl() == url("secret/subkeys/n") + "?depth=1");
+
+  Vault::KeyValue v1(vaultClient, Vault::KeyValue::Version::v1);
+  REQUIRE_FALSE(v1.patch(name, {{"foo", "bar"}}));
+}

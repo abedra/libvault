@@ -604,6 +604,9 @@ public:
                                         const Parameters &parameters);
   static std::optional<std::string> patch(const Client &client, const Url &url,
                                           const Parameters &parameters);
+  static std::optional<std::string> patch(const Client &client, const Url &url,
+                                          const Parameters &parameters,
+                                          const JsonProducer &jsonProducer);
   // POSTs `body` as it is, rather than as JSON: for binary uploads such as a
   // raft snapshot.
   static std::optional<std::string>
@@ -776,6 +779,15 @@ public:
   std::optional<std::string> updateMetadata(const Path &path,
                                             const Parameters &parameters);
   std::optional<std::string> deleteMetadata(const Path &path);
+  // KV v2 only. Updates the latest version with a JSON merge patch.
+  std::optional<std::string> patch(const Path &path,
+                                   const Parameters &parameters);
+  std::optional<std::string> patchMetadata(const Path &path,
+                                           const Parameters &parameters);
+  // The secret's keys without their values. Query parameters: version, depth.
+  std::optional<std::string> readSubkeys(const Path &path);
+  std::optional<std::string> readSubkeys(const Path &path,
+                                         const Parameters &query);
 
 private:
   Url getUrl(const Path &path);
@@ -788,7 +800,10 @@ private:
 
 class Transit {
 public:
-  explicit Transit(const Client &client) : client_(client) {}
+  explicit Transit(const Client &client)
+      : client_(client), mount_(SecretMount{"transit"}) {}
+  Transit(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> createKey(const Path &path,
                                        const Parameters &parameters);
@@ -835,10 +850,50 @@ public:
   std::optional<std::string> configureCache(const Parameters &parameters);
   std::optional<std::string> readCacheConfiguration();
 
+  std::optional<std::string> rotateKey(const Path &name,
+                                       const Parameters &parameters);
+  std::optional<std::string> importKey(const Path &name,
+                                       const Parameters &parameters);
+  std::optional<std::string> importKeyVersion(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> generateCsr(const Path &name,
+                                         const Parameters &parameters);
+  std::optional<std::string> setCertificate(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> readWrappingKey();
+  std::optional<std::string> byokExport(const Path &destination,
+                                        const Path &source);
+  std::optional<std::string>
+  byokExport(const Path &destination, const Path &source, const Path &version);
+  std::optional<std::string> readKeysConfiguration();
+  std::optional<std::string> configureKeys(const Parameters &parameters);
+  std::optional<std::string> generateDataKeys(const Path &type,
+                                              const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> generateDerivedKeys(const Path &type,
+                                                 const Path &name,
+                                                 const Parameters &parameters);
+  std::optional<std::string> generateRandomBytes(const Path &source,
+                                                 const Parameters &parameters);
+  std::optional<std::string> hash(const Parameters &parameters);
+  std::optional<std::string> hmac(const Path &name,
+                                  const Parameters &parameters);
+  std::optional<std::string> restore(const Parameters &parameters);
+  // Vault Enterprise.
+  std::optional<std::string> cmac(const Path &name,
+                                  const Parameters &parameters);
+  // Vault Enterprise.
+  std::optional<std::string> rotateKeyAlgorithm(const Path &name,
+                                                const Parameters &parameters);
+  // Vault Enterprise.
+  std::optional<std::string> readKeyVersion(const Path &name,
+                                            const Path &version);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class AppRole {
@@ -1907,7 +1962,10 @@ private:
 
 class Totp {
 public:
-  explicit Totp(const Client &client) : client_(client) {}
+  explicit Totp(const Client &client)
+      : client_(client), mount_(SecretMount{"totp"}) {}
+  Totp(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> create(const Path &path,
                                     const Parameters &parameters);
@@ -1922,6 +1980,7 @@ private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class Cubbyhole {
@@ -1993,6 +2052,177 @@ public:
   revokeCertificate(const Parameters &parameters) const;
   [[nodiscard]] std::optional<std::string> listRevoked() const;
 
+  std::optional<std::string> readCACertificateDer() const;
+  std::optional<std::string> readCACertificateJson() const;
+  std::optional<std::string> readCACertificateChainJson() const;
+  std::optional<std::string> readCertificateDer(const Path &serial) const;
+  std::optional<std::string> readCertificatePem(const Path &serial) const;
+  std::optional<std::string> readCrlDer() const;
+  std::optional<std::string> readCrlJson() const;
+  std::optional<std::string> readDeltaCrlDer() const;
+  std::optional<std::string> readDeltaCrlPem() const;
+  std::optional<std::string> readDeltaCrlJson() const;
+  std::optional<std::string> rotateDeltaCrl() const;
+  std::optional<std::string> readClusterConfiguration() const;
+  std::optional<std::string>
+  configureCluster(const Parameters &parameters) const;
+  std::optional<std::string> readIssuersConfiguration() const;
+  std::optional<std::string>
+  configureIssuers(const Parameters &parameters) const;
+  std::optional<std::string> readKeysConfiguration() const;
+  std::optional<std::string> configureKeys(const Parameters &parameters) const;
+  std::optional<std::string> readAutoTidyConfiguration() const;
+  std::optional<std::string>
+  configureAutoTidy(const Parameters &parameters) const;
+  std::optional<std::string> readAcmeConfiguration() const;
+  std::optional<std::string> configureAcme(const Parameters &parameters) const;
+  std::optional<std::string> tidyStatus() const;
+  std::optional<std::string> cancelTidy() const;
+  std::optional<std::string> patchRole(const Path &name,
+                                       const Parameters &parameters) const;
+  std::optional<std::string> signVerbatim(const Parameters &parameters) const;
+  std::optional<std::string> revokeWithKey(const Parameters &parameters) const;
+  std::optional<std::string> listIssuers() const;
+  std::optional<std::string> readIssuer(const Path &ref) const;
+  std::optional<std::string> updateIssuer(const Path &ref,
+                                          const Parameters &parameters) const;
+  std::optional<std::string> patchIssuer(const Path &ref,
+                                         const Parameters &parameters) const;
+  std::optional<std::string> deleteIssuer(const Path &ref) const;
+  std::optional<std::string> readIssuerJson(const Path &ref) const;
+  std::optional<std::string> readIssuerDer(const Path &ref) const;
+  std::optional<std::string> readIssuerPem(const Path &ref) const;
+  std::optional<std::string> readIssuerCrl(const Path &ref) const;
+  std::optional<std::string> readIssuerCrlDer(const Path &ref) const;
+  std::optional<std::string> readIssuerCrlPem(const Path &ref) const;
+  std::optional<std::string> readIssuerDeltaCrl(const Path &ref) const;
+  std::optional<std::string> readIssuerDeltaCrlDer(const Path &ref) const;
+  std::optional<std::string> readIssuerDeltaCrlPem(const Path &ref) const;
+  std::optional<std::string>
+  issueWithIssuer(const Path &ref, const Path &role,
+                  const Parameters &parameters) const;
+  std::optional<std::string> signWithIssuer(const Path &ref, const Path &role,
+                                            const Parameters &parameters) const;
+  std::optional<std::string>
+  signVerbatimWithIssuer(const Path &ref, const Parameters &parameters) const;
+  std::optional<std::string>
+  signVerbatimWithIssuer(const Path &ref, const Path &role,
+                         const Parameters &parameters) const;
+  std::optional<std::string>
+  signIntermediateWithIssuer(const Path &ref,
+                             const Parameters &parameters) const;
+  std::optional<std::string>
+  signSelfIssuedWithIssuer(const Path &ref, const Parameters &parameters) const;
+  std::optional<std::string> revokeIssuer(const Path &ref) const;
+  std::optional<std::string> resignCrls(const Path &ref,
+                                        const Parameters &parameters) const;
+  std::optional<std::string>
+  signRevocationList(const Path &ref, const Parameters &parameters) const;
+  std::optional<std::string>
+  generateRootIssuer(const Path &type, const Parameters &parameters) const;
+  std::optional<std::string>
+  generateIntermediateIssuer(const Path &type,
+                             const Parameters &parameters) const;
+  std::optional<std::string>
+  importIssuerBundle(const Parameters &parameters) const;
+  std::optional<std::string>
+  importIssuerCertificate(const Parameters &parameters) const;
+  std::optional<std::string> rotateRoot(const Path &type,
+                                        const Parameters &parameters) const;
+  std::optional<std::string> replaceRoot(const Parameters &parameters) const;
+  std::optional<std::string>
+  crossSignIntermediate(const Parameters &parameters) const;
+  std::optional<std::string> listKeys() const;
+  std::optional<std::string> readKey(const Path &ref) const;
+  std::optional<std::string> updateKey(const Path &ref,
+                                       const Parameters &parameters) const;
+  std::optional<std::string> deleteKey(const Path &ref) const;
+  std::optional<std::string> generateKey(const Path &type,
+                                         const Parameters &parameters) const;
+  std::optional<std::string> importKey(const Parameters &parameters) const;
+  std::optional<std::string> exportKey(const Path &ref) const;
+  std::optional<std::string> createEabToken() const;
+  std::optional<std::string> listEabTokens() const;
+  std::optional<std::string> deleteEabToken(const Path &id) const;
+  std::optional<std::string> listAcmeAccounts() const;
+  std::optional<std::string> readAcmeAccount(const Path &id) const;
+  std::optional<std::string>
+  updateAcmeAccount(const Path &id, const Parameters &parameters) const;
+  std::optional<std::string> listRevocationQueue() const;
+  std::optional<std::string> listUnifiedRevoked() const;
+  // Vault Enterprise.
+  std::optional<std::string>
+  readCertificates(const Parameters &parameters) const;
+  // Vault Enterprise.
+  std::optional<std::string> listCertificateMetadata() const;
+  // Vault Enterprise.
+  std::optional<std::string> readCertificateMetadata(const Path &serial) const;
+  // Vault Enterprise.
+  std::optional<std::string>
+  createKeyExport(const Parameters &parameters) const;
+  // Vault Enterprise.
+  std::optional<std::string> listKeyExports() const;
+  // Vault Enterprise.
+  std::optional<std::string> readKeyExport(const Path &id) const;
+  // Vault Enterprise.
+  std::optional<std::string> deleteKeyExport(const Path &id) const;
+  // Unified CRLs need Vault Enterprise.
+  std::optional<std::string> readUnifiedCrl() const;
+  std::optional<std::string> readUnifiedCrlDer() const;
+  std::optional<std::string> readUnifiedCrlPem() const;
+  std::optional<std::string> readUnifiedDeltaCrl() const;
+  std::optional<std::string> readUnifiedDeltaCrlDer() const;
+  std::optional<std::string> readUnifiedDeltaCrlPem() const;
+  std::optional<std::string> readIssuerUnifiedCrl(const Path &ref) const;
+  std::optional<std::string> readIssuerUnifiedCrlDer(const Path &ref) const;
+  std::optional<std::string> readIssuerUnifiedCrlPem(const Path &ref) const;
+  std::optional<std::string> readIssuerUnifiedDeltaCrl(const Path &ref) const;
+  std::optional<std::string>
+  readIssuerUnifiedDeltaCrlDer(const Path &ref) const;
+  std::optional<std::string>
+  readIssuerUnifiedDeltaCrlPem(const Path &ref) const;
+  // External policy (CIEPS) issuance needs Vault Enterprise.
+  std::optional<std::string>
+  issueWithExternalPolicy(const Parameters &parameters) const;
+  std::optional<std::string>
+  issueWithExternalPolicy(const Path &policy,
+                          const Parameters &parameters) const;
+  std::optional<std::string>
+  signWithExternalPolicy(const Parameters &parameters) const;
+  std::optional<std::string>
+  signWithExternalPolicy(const Path &policy,
+                         const Parameters &parameters) const;
+  std::optional<std::string>
+  signIntermediateWithExternalPolicy(const Parameters &parameters) const;
+  std::optional<std::string>
+  signIntermediateWithExternalPolicy(const Path &policy,
+                                     const Parameters &parameters) const;
+  std::optional<std::string>
+  issueWithIssuerExternalPolicy(const Path &ref,
+                                const Parameters &parameters) const;
+  std::optional<std::string>
+  issueWithIssuerExternalPolicy(const Path &ref, const Path &policy,
+                                const Parameters &parameters) const;
+  std::optional<std::string>
+  signWithIssuerExternalPolicy(const Path &ref,
+                               const Parameters &parameters) const;
+  std::optional<std::string>
+  signWithIssuerExternalPolicy(const Path &ref, const Path &policy,
+                               const Parameters &parameters) const;
+  std::optional<std::string>
+  signIntermediateWithIssuerExternalPolicy(const Path &ref,
+                                           const Parameters &parameters) const;
+  std::optional<std::string>
+  signIntermediateWithIssuerExternalPolicy(const Path &ref, const Path &policy,
+                                           const Parameters &parameters) const;
+  // EST, CMPv2 and SCEP need Vault Enterprise.
+  std::optional<std::string> readEstConfiguration() const;
+  std::optional<std::string> configureEst(const Parameters &parameters) const;
+  std::optional<std::string> readCmpConfiguration() const;
+  std::optional<std::string> configureCmp(const Parameters &parameters) const;
+  std::optional<std::string> readScepConfiguration() const;
+  std::optional<std::string> configureScep(const Parameters &parameters) const;
+
 private:
   [[nodiscard]] Url getUrl(const Path &path) const;
 
@@ -2002,7 +2232,10 @@ private:
 
 class RabbitMq {
 public:
-  explicit RabbitMq(const Client &client) : client_(client) {}
+  explicit RabbitMq(const Client &client)
+      : client_(client), mount_(SecretMount{"rabbitmq"}) {}
+  RabbitMq(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configureConnection(const Parameters &parameters);
   std::optional<std::string> configureLease(const Parameters &parameters);
@@ -2012,15 +2245,24 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> generateCredentials(const Path &path);
 
+  std::optional<std::string> readLeaseConfiguration();
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> listRoles();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class Database {
 public:
-  explicit Database(const Client &client) : client_(client) {}
+  explicit Database(const Client &client)
+      : client_(client), mount_(SecretMount{"database"}) {}
+  Database(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configureConnection(const Path &path,
                                                  const Parameters &parameters);
@@ -2043,20 +2285,33 @@ public:
   std::optional<std::string> getStaticCredentials(const Path &path);
   std::optional<std::string> rotateStaticCredentials(const Path &path);
 
+  std::optional<std::string> reloadPlugin(const Path &plugin);
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateStaticRole(const Path &name,
+                                              const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class SSH {
 public:
-  explicit SSH(const Client &client) : client_(client) {}
+  explicit SSH(const Client &client)
+      : client_(client), mount_(SecretMount{"ssh"}) {}
+  SSH(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
+  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
   std::optional<std::string> createKey(const Path &path,
                                        const Parameters &parameters);
+  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
   std::optional<std::string> updateKey(const Path &path,
                                        const Parameters &parameters);
+  [[deprecated("Vault removed SSH dynamic keys in 1.13")]]
   std::optional<std::string> deleteKey(const Path &path);
   std::optional<std::string> createRole(const Path &path,
                                         const Parameters &parameters);
@@ -2077,15 +2332,26 @@ public:
   std::optional<std::string> signKey(const Path &path,
                                      const Parameters &parameters);
 
+  std::optional<std::string> readCAConfiguration();
+  std::optional<std::string> issue(const Path &role,
+                                   const Parameters &parameters);
+  std::optional<std::string> tidyDynamicKeys();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
+// The Active Directory secrets engine, which Vault has deprecated in favor of
+// the LDAP engine (OpenLDAP).
 class ActiveDirectory {
 public:
-  explicit ActiveDirectory(const Client &client) : client_(client) {}
+  explicit ActiveDirectory(const Client &client)
+      : client_(client), mount_(SecretMount{"ad"}) {}
+  ActiveDirectory(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> createConfig(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -2110,10 +2376,13 @@ public:
   std::optional<std::string> status(const Path &path);
   std::optional<std::string> rotateRootCredentials();
 
+  std::optional<std::string> rotateRole(const Path &name);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class AliCloud {
@@ -2137,7 +2406,10 @@ public:
 
   class Secrets {
   public:
-    explicit Secrets(const Client &client) : client_(client) {}
+    explicit Secrets(const Client &client)
+        : client_(client), mount_(SecretMount{"alicloud"}) {}
+    Secrets(const Client &client, SecretMount mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> readConfig();
     std::optional<std::string> createConfig(const Parameters &parameters);
@@ -2148,10 +2420,13 @@ public:
     std::optional<std::string> deleteRole(const Path &path);
     std::optional<std::string> generateCredentials(const Path &path);
 
+    std::optional<std::string> deleteConfig();
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    SecretMount mount_;
   };
 };
 
@@ -2214,7 +2489,10 @@ public:
 
   class Secrets {
   public:
-    explicit Secrets(const Client &client) : client_(client) {}
+    explicit Secrets(const Client &client)
+        : client_(client), mount_(SecretMount{"aws"}) {}
+    Secrets(const Client &client, SecretMount mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configureRoot(const Parameters &parameters);
     std::optional<std::string> readRoot();
@@ -2231,10 +2509,22 @@ public:
     std::optional<std::string> generateCredentials(const Path &path);
     std::optional<std::string> generateStsCredentials(const Path &path);
 
+    std::optional<std::string>
+    generateCredentials(const Path &name, const Parameters &parameters);
+    std::optional<std::string> createStaticRole(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> updateStaticRole(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> readStaticRole(const Path &name);
+    std::optional<std::string> listStaticRoles();
+    std::optional<std::string> deleteStaticRole(const Path &name);
+    std::optional<std::string> readStaticCredentials(const Path &name);
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    SecretMount mount_;
   };
 };
 
@@ -2262,7 +2552,10 @@ public:
 
   class Secrets {
   public:
-    explicit Secrets(const Client &client) : client_(client) {}
+    explicit Secrets(const Client &client)
+        : client_(client), mount_(SecretMount{"azure"}) {}
+    Secrets(const Client &client, SecretMount mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> readConfiguration();
@@ -2274,16 +2567,39 @@ public:
     std::optional<std::string> listRoles();
     std::optional<std::string> generateCredentials(const Path &path);
 
+    std::optional<std::string> readRole(const Path &name);
+    std::optional<std::string> deleteRole(const Path &name);
+    std::optional<std::string> rotateRoot();
+    // Static roles need Vault Enterprise.
+    std::optional<std::string> createStaticRole(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> updateStaticRole(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> importStaticRole(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> readStaticRole(const Path &name);
+    std::optional<std::string> listStaticRoles();
+    std::optional<std::string> deleteStaticRole(const Path &name);
+    std::optional<std::string> readStaticCredentials(const Path &name);
+    std::optional<std::string>
+    generateStaticCredentialsToken(const Path &name,
+                                   const Parameters &parameters);
+    std::optional<std::string> rotateRole(const Path &name);
+
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    SecretMount mount_;
   };
 };
 
 class Consul {
 public:
-  explicit Consul(const Client &client) : client_(client) {}
+  explicit Consul(const Client &client)
+      : client_(client), mount_(SecretMount{"consul"}) {}
+  Consul(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> createRole(const Path &path,
@@ -2295,10 +2611,13 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> generateCredential(const Path &path);
 
+  std::optional<std::string> readConfiguration();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class GoogleCloud {
@@ -2328,7 +2647,10 @@ public:
 
   class Secrets {
   public:
-    explicit Secrets(const Client &client) : client_(client) {}
+    explicit Secrets(const Client &client)
+        : client_(client), mount_(SecretMount{"gcp"}) {}
+    Secrets(const Client &client, SecretMount mount)
+        : client_(client), mount_(std::move(mount)) {}
 
     std::optional<std::string> configure(const Parameters &parameters);
     std::optional<std::string> rotateRoot();
@@ -2342,19 +2664,49 @@ public:
     std::optional<std::string> readRoleset(const Path &path);
     std::optional<std::string> listRolesets();
     std::optional<std::string> deleteRoleset(const Path &path);
+    [[deprecated("gcp/token/:roleset is deprecated: use generateRolesetToken")]]
     std::optional<std::string> generateSecretToken(const Path &path);
+    [[deprecated("gcp/key/:roleset is deprecated: use generateRolesetKey")]]
     std::optional<std::string> generateSecretKey(const Path &path);
+
+    std::optional<std::string> generateRolesetToken(const Path &name);
+    std::optional<std::string> generateRolesetKey(const Path &name,
+                                                  const Parameters &parameters);
+    std::optional<std::string>
+    createStaticAccount(const Path &name, const Parameters &parameters);
+    std::optional<std::string>
+    updateStaticAccount(const Path &name, const Parameters &parameters);
+    std::optional<std::string> readStaticAccount(const Path &name);
+    std::optional<std::string> listStaticAccounts();
+    std::optional<std::string> deleteStaticAccount(const Path &name);
+    std::optional<std::string> rotateStaticAccountKey(const Path &name);
+    std::optional<std::string> generateStaticAccountToken(const Path &name);
+    std::optional<std::string>
+    generateStaticAccountKey(const Path &name, const Parameters &parameters);
+    std::optional<std::string>
+    createImpersonatedAccount(const Path &name, const Parameters &parameters);
+    std::optional<std::string>
+    updateImpersonatedAccount(const Path &name, const Parameters &parameters);
+    std::optional<std::string> readImpersonatedAccount(const Path &name);
+    std::optional<std::string> listImpersonatedAccounts();
+    std::optional<std::string> deleteImpersonatedAccount(const Path &name);
+    std::optional<std::string>
+    generateImpersonatedAccountToken(const Path &name);
 
   private:
     Url getUrl(const Path &path);
 
     const Client &client_;
+    SecretMount mount_;
   };
 };
 
 class GoogleCloudKms {
 public:
-  explicit GoogleCloudKms(const Client &client) : client_(client) {}
+  explicit GoogleCloudKms(const Client &client)
+      : client_(client), mount_(SecretMount{"gcpkms"}) {}
+  GoogleCloudKms(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfiguration();
@@ -2385,15 +2737,21 @@ public:
   std::optional<std::string> rotateKey(const Path &path);
   std::optional<std::string> trimKeyVersions(const Path &path);
 
+  std::optional<std::string> readPublicKey(const Path &key);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class Kmip {
 public:
-  explicit Kmip(const Client &client) : client_(client) {}
+  explicit Kmip(const Client &client)
+      : client_(client), mount_(SecretMount{"kmip"}) {}
+  Kmip(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfig();
@@ -2412,6 +2770,8 @@ public:
                                                 const Parameters &parameters);
   std::optional<std::string> signCsr(const Path &scope, const Path &role,
                                      const Parameters &parameters);
+  [[deprecated("Vault requires serial_number: use lookupCredential(scope, "
+               "role, query)")]]
   std::optional<std::string> lookupCredential(const Path &scope,
                                               const Path &role);
   std::optional<std::string> listCredentialSerialNumbers(const Path &scope,
@@ -2420,15 +2780,44 @@ public:
                                               const Path &role,
                                               const Parameters &parameters);
 
+  // Takes serial_number and format as query parameters.
+  std::optional<std::string> lookupCredential(const Path &scope,
+                                              const Path &role,
+                                              const Parameters &query);
+  std::optional<std::string> deleteScope(const Path &scope,
+                                         const Parameters &query);
+  std::optional<std::string> readCa(const Path &name);
+  std::optional<std::string> generateCa(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> importCa(const Path &name,
+                                      const Parameters &parameters);
+  std::optional<std::string> updateCa(const Path &name,
+                                      const Parameters &parameters);
+  std::optional<std::string> listCas();
+  std::optional<std::string> deleteCa(const Path &name);
+  std::optional<std::string> createListener(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> updateListener(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> readListener(const Path &name);
+  std::optional<std::string> listListeners();
+  std::optional<std::string> deleteListener(const Path &name);
+  std::optional<std::string> listTemplates();
+  std::optional<std::string> readTemplate(const Path &name);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class MongoDBAtlas {
 public:
-  explicit MongoDBAtlas(const Client &client) : client_(client) {}
+  explicit MongoDBAtlas(const Client &client)
+      : client_(client), mount_(SecretMount{"mongodbatlas"}) {}
+  MongoDBAtlas(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> createRole(const Path &path,
@@ -2440,15 +2829,21 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> readCredential(const Path &path);
 
+  std::optional<std::string> readConfiguration();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class Nomad {
 public:
-  explicit Nomad(const Client &client) : client_(client) {}
+  explicit Nomad(const Client &client)
+      : client_(client), mount_(SecretMount{"nomad"}) {}
+  Nomad(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configureAccess(const Parameters &parameters);
   std::optional<std::string> readAccessConfiguration();
@@ -2464,15 +2859,21 @@ public:
   std::optional<std::string> deleteRole(const Path &path);
   std::optional<std::string> generateCredential(const Path &path);
 
+  std::optional<std::string> deleteAccessConfiguration();
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class OpenLDAP {
 public:
-  explicit OpenLDAP(const Client &client) : client_(client) {}
+  explicit OpenLDAP(const Client &client)
+      : client_(client), mount_(SecretMount{"openldap"}) {}
+  OpenLDAP(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> configure(const Parameters &parameters);
   std::optional<std::string> readConfiguration();
@@ -2486,15 +2887,60 @@ public:
   std::optional<std::string> rotateStaticRolePassword(const Path &path);
   std::optional<std::string> rotateRootPassword();
 
+  std::optional<std::string> updateStaticRole(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> createRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> readRole(const Path &name);
+  std::optional<std::string> listRoles();
+  std::optional<std::string> deleteRole(const Path &name);
+  std::optional<std::string> generateCredentials(const Path &name);
+  std::optional<std::string> listLibrarySets();
+  std::optional<std::string> createLibrarySet(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> updateLibrarySet(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> readLibrarySet(const Path &name);
+  std::optional<std::string> deleteLibrarySet(const Path &name);
+  std::optional<std::string> checkOut(const Path &name,
+                                      const Parameters &parameters);
+  std::optional<std::string> checkIn(const Path &name,
+                                     const Parameters &parameters);
+  std::optional<std::string> manageCheckIn(const Path &name,
+                                           const Parameters &parameters);
+  std::optional<std::string> readLibrarySetStatus(const Path &name);
+  // Vault Enterprise.
+  std::optional<std::string> unlockStaticRole(const Path &name);
+  // Vault Enterprise.
+  std::optional<std::string> readStaticMigration(const Parameters &query);
+  // Vault Enterprise.
+  std::optional<std::string> startStaticMigration(const Parameters &parameters);
+  // Vault Enterprise.
+  std::optional<std::string> stopStaticMigration();
+  // Vault Enterprise.
+  std::optional<std::string> runHealthCheck();
+  // Vault Enterprise.
+  std::optional<std::string> readLastHealthCheck();
+  // Vault Enterprise.
+  std::optional<std::string> runStaticRoleHealthCheck(const Path &name);
+  // Vault Enterprise.
+  std::optional<std::string> readLastStaticRoleHealthCheck(const Path &name);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
 };
 
 class Transform {
 public:
-  explicit Transform(const Client &client) : client_(client) {}
+  explicit Transform(const Client &client)
+      : client_(client), mount_(SecretMount{"transform"}) {}
+  Transform(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
 
   std::optional<std::string> createRole(const Path &path,
                                         const Parameters &parameters);
@@ -2560,10 +3006,141 @@ public:
   std::optional<std::string>
   retrieveTokenMetadata(const Path &path, const Parameters &parameters);
 
+  std::optional<std::string> decode(const Path &role, const Path &format,
+                                    const Parameters &parameters);
+  std::optional<std::string> lookupTokens(const Path &role,
+                                          const Parameters &parameters);
+  std::optional<std::string> deleteTokens(const Path &role,
+                                          const Parameters &parameters);
+  std::optional<std::string> deleteTokenized(const Path &role,
+                                             const Parameters &parameters);
+  std::optional<std::string> rewrap(const Path &role,
+                                    const Parameters &parameters);
+  std::optional<std::string> readWrappingKey();
+  std::optional<std::string>
+  importFPETransformation(const Path &name, const Parameters &parameters);
+  std::optional<std::string>
+  importTokenizationTransformation(const Path &name,
+                                   const Parameters &parameters);
+  std::optional<std::string>
+  importTokenizationTransformationVersion(const Path &name,
+                                          const Parameters &parameters);
+  std::optional<std::string> snapshotTokenization(const Path &name,
+                                                  const Parameters &parameters);
+  std::optional<std::string> restoreTokenization(const Path &name,
+                                                 const Parameters &parameters);
+  std::optional<std::string>
+  exportDecodedTokenization(const Path &name, const Parameters &parameters);
+  std::optional<std::string> listTokenizationKeys();
+  std::optional<std::string> readTokenizationKey(const Path &name);
+  std::optional<std::string>
+  configureTokenizationKey(const Path &name, const Parameters &parameters);
+  std::optional<std::string> rotateTokenizationKey(const Path &name);
+  std::optional<std::string> trimTokenizationKey(const Path &name,
+                                                 const Parameters &parameters);
+
 private:
   Url getUrl(const Path &path);
 
   const Client &client_;
+  SecretMount mount_;
+};
+
+// The Kubernetes secrets engine. (Kubernetes is the auth method.)
+class KubernetesSecrets {
+public:
+  explicit KubernetesSecrets(const Client &client)
+      : client_(client), mount_(SecretMount{"kubernetes"}) {}
+  KubernetesSecrets(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
+
+  std::optional<std::string> check();
+  std::optional<std::string> configure(const Parameters &parameters);
+  std::optional<std::string> readConfiguration();
+  std::optional<std::string> deleteConfiguration();
+  std::optional<std::string> createRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> readRole(const Path &name);
+  std::optional<std::string> listRoles();
+  std::optional<std::string> deleteRole(const Path &name);
+  std::optional<std::string> generateCredentials(const Path &name,
+                                                 const Parameters &parameters);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+  SecretMount mount_;
+};
+
+// The Terraform Cloud secrets engine.
+class TerraformCloud {
+public:
+  explicit TerraformCloud(const Client &client)
+      : client_(client), mount_(SecretMount{"terraform"}) {}
+  TerraformCloud(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
+
+  std::optional<std::string> configure(const Parameters &parameters);
+  std::optional<std::string> readConfiguration();
+  std::optional<std::string> deleteConfiguration();
+  std::optional<std::string> rotateRoot();
+  std::optional<std::string> createRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> updateRole(const Path &name,
+                                        const Parameters &parameters);
+  std::optional<std::string> readRole(const Path &name);
+  std::optional<std::string> listRoles();
+  std::optional<std::string> deleteRole(const Path &name);
+  std::optional<std::string> rotateRole(const Path &name);
+  std::optional<std::string> generateCredentials(const Path &name);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+  SecretMount mount_;
+};
+
+// The Key Management secrets engine (Vault Enterprise).
+class KeyManagement {
+public:
+  explicit KeyManagement(const Client &client)
+      : client_(client), mount_(SecretMount{"keymgmt"}) {}
+  KeyManagement(const Client &client, SecretMount mount)
+      : client_(client), mount_(std::move(mount)) {}
+
+  std::optional<std::string> createKey(const Path &name,
+                                       const Parameters &parameters);
+  std::optional<std::string> updateKey(const Path &name,
+                                       const Parameters &parameters);
+  std::optional<std::string> readKey(const Path &name);
+  std::optional<std::string> listKeys();
+  std::optional<std::string> deleteKey(const Path &name);
+  std::optional<std::string> rotateKey(const Path &name);
+  std::optional<std::string> listKeyProviders(const Path &name);
+  std::optional<std::string> createProvider(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> updateProvider(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> readProvider(const Path &name);
+  std::optional<std::string> listProviders();
+  std::optional<std::string> deleteProvider(const Path &name);
+  std::optional<std::string> distributeKey(const Path &name, const Path &key,
+                                           const Parameters &parameters);
+  std::optional<std::string> readDistributedKey(const Path &name,
+                                                const Path &key);
+  std::optional<std::string> listDistributedKeys(const Path &name);
+  std::optional<std::string> removeDistributedKey(const Path &name,
+                                                  const Path &key);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+  SecretMount mount_;
 };
 
 namespace Identity {
@@ -2703,6 +3280,81 @@ private:
 
   const Client &client_;
 };
+// Login MFA methods and enforcements (/identity/mfa).
+class Mfa {
+public:
+  explicit Mfa(const Client &client) : client_(client) {}
+
+  std::optional<std::string> listMethods();
+  std::optional<std::string> readMethod(const Path &id);
+  std::optional<std::string> listMethods(const Path &type);
+  std::optional<std::string> createMethod(const Path &type,
+                                          const Parameters &parameters);
+  std::optional<std::string> readMethod(const Path &type, const Path &id);
+  std::optional<std::string> updateMethod(const Path &type, const Path &id,
+                                          const Parameters &parameters);
+  std::optional<std::string> deleteMethod(const Path &type, const Path &id);
+  std::optional<std::string> generateTotp(const Parameters &parameters);
+  std::optional<std::string> adminGenerateTotp(const Parameters &parameters);
+  std::optional<std::string> adminDestroyTotp(const Parameters &parameters);
+  std::optional<std::string> listLoginEnforcements();
+  std::optional<std::string> readLoginEnforcement(const Path &name);
+  std::optional<std::string>
+  createLoginEnforcement(const Path &name, const Parameters &parameters);
+  std::optional<std::string>
+  updateLoginEnforcement(const Path &name, const Parameters &parameters);
+  std::optional<std::string> deleteLoginEnforcement(const Path &name);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+};
+
+// Vault as an OIDC provider: providers, scopes, clients and assignments.
+class OidcProvider {
+public:
+  explicit OidcProvider(const Client &client) : client_(client) {}
+
+  std::optional<std::string> createProvider(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> updateProvider(const Path &name,
+                                            const Parameters &parameters);
+  std::optional<std::string> readProvider(const Path &name);
+  std::optional<std::string> listProviders();
+  std::optional<std::string> deleteProvider(const Path &name);
+  std::optional<std::string> createScope(const Path &name,
+                                         const Parameters &parameters);
+  std::optional<std::string> updateScope(const Path &name,
+                                         const Parameters &parameters);
+  std::optional<std::string> readScope(const Path &name);
+  std::optional<std::string> listScopes();
+  std::optional<std::string> deleteScope(const Path &name);
+  std::optional<std::string> createClient(const Path &name,
+                                          const Parameters &parameters);
+  std::optional<std::string> updateClient(const Path &name,
+                                          const Parameters &parameters);
+  std::optional<std::string> readClient(const Path &name);
+  std::optional<std::string> listClients();
+  std::optional<std::string> deleteClient(const Path &name);
+  std::optional<std::string> createAssignment(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> updateAssignment(const Path &name,
+                                              const Parameters &parameters);
+  std::optional<std::string> readAssignment(const Path &name);
+  std::optional<std::string> listAssignments();
+  std::optional<std::string> deleteAssignment(const Path &name);
+  // Takes allowed_client_id as a query parameter.
+  std::optional<std::string> listProviders(const Parameters &query);
+  std::optional<std::string> readProviderOpenIdConfiguration(const Path &name);
+  std::optional<std::string> readProviderKeys(const Path &name);
+
+private:
+  Url getUrl(const Path &path);
+
+  const Client &client_;
+};
+
 } // namespace Identity
 
 class CloudFoundry {

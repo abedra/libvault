@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Consul::configure(const Parameters &parameters) {
@@ -35,5 +36,9 @@ std::optional<std::string> Vault::Consul::generateCredential(const Path &path) {
 }
 
 Vault::Url Vault::Consul::getUrl(const Path &path) {
-  return client_.getUrl("/v1/consul/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::Consul::readConfiguration() {
+  return HttpConsumer::get(client_, getUrl(Path{"config/access"}));
 }

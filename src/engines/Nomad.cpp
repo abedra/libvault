@@ -1,4 +1,5 @@
 #include "VaultClient.h"
+#include "support/Mount.h"
 
 std::optional<std::string>
 Vault::Nomad::configureAccess(const Parameters &parameters) {
@@ -11,7 +12,7 @@ std::optional<std::string> Vault::Nomad::readAccessConfiguration() {
 
 std::optional<std::string>
 Vault::Nomad::configureLease(const Parameters &parameters) {
-  return HttpConsumer::post(client_, getUrl(Path{"config/least"}), parameters);
+  return HttpConsumer::post(client_, getUrl(Path{"config/lease"}), parameters);
 }
 
 std::optional<std::string> Vault::Nomad::readLeaseConfiguration() {
@@ -49,5 +50,9 @@ std::optional<std::string> Vault::Nomad::generateCredential(const Path &path) {
 }
 
 Vault::Url Vault::Nomad::getUrl(const Path &path) {
-  return client_.getUrl("/v1/nomad/", path);
+  return client_.getUrl(helpers::mount_url(mount_), path);
+}
+
+std::optional<std::string> Vault::Nomad::deleteAccessConfiguration() {
+  return HttpConsumer::del(client_, getUrl(Path{"config/access"}));
 }

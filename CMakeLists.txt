@@ -88,14 +88,19 @@ add_library(
   src/engines/identity/GroupAlias.cpp
   src/engines/identity/IdentityTokens.cpp
   src/engines/identity/Lookup.cpp
+  src/engines/identity/Mfa.cpp
+  src/engines/identity/OidcProvider.cpp
+  src/engines/KeyManagement.cpp
   src/engines/KeyValue.cpp
   src/engines/Kmip.cpp
+  src/engines/KubernetesSecrets.cpp
   src/engines/MongoDBAtlas.cpp
   src/engines/Nomad.cpp
   src/engines/OpenLDAP.cpp
   src/engines/Pki.cpp
   src/engines/RabbitMq.cpp
   src/engines/SSH.cpp
+  src/engines/TerraformCloud.cpp
   src/engines/Totp.cpp
   src/engines/Transform.cpp
   src/engines/Transit.cpp
@@ -290,6 +295,7 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/engines/PkiTests.cpp
       test/integration/engines/RabbitMqTests.cpp
       test/integration/engines/DatabaseTests.cpp
+      test/integration/engines/EngineAdditionsTests.cpp
       test/integration/TokensTests.cpp)
     target_include_directories(libvault_integration_test SYSTEM PRIVATE lib)
     target_link_libraries(libvault_integration_test
