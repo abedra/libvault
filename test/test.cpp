@@ -2700,6 +2700,10 @@ TEST_CASE("Auth strategies#log in at a custom mount") {
   REQUIRE(httpClient.lastUrl() == url("auth/oidc/login"));
 }
 
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 // Every endpoint method the other tests do not call, checked against Vault's
 // OpenAPI spec (open-source endpoints) or the API docs (Enterprise ones).
 TEST_CASE("Endpoints#use the documented methods and URLs") {
@@ -3549,6 +3553,9 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
     REQUIRE(httpClient.lastUrl() == url(call.path));
   }
 }
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 TEST_CASE("HttpConsumer#failed requests") {
   const Vault::Url url{"https://localhost:8200/v1/secret/data/a"};
