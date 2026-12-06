@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(
   vault
-  VERSION 0.65.1
+  VERSION 1.0.0
   DESCRIPTION "Vault library for C++"
   LANGUAGES CXX)
 
@@ -180,12 +180,12 @@ endif()
 # The public header includes <curl/curl.h>, so curl is a public dependency.
 target_link_libraries(vault PUBLIC CURL::libcurl)
 
-# While libvault is 0.x, a minor release may break the ABI, so the minor
-# version is part of the soname (libvault.so.0.65).
+# From 1.0, only a major release may break the ABI, so the soname carries only
+# the major version (libvault.so.1).
 set_target_properties(
   vault
   PROPERTIES VERSION ${PROJECT_VERSION}
-             SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+             SOVERSION ${PROJECT_VERSION_MAJOR}
              PUBLIC_HEADER "include/VaultClient.h")
 
 if(MSVC)

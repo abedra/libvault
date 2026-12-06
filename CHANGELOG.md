@@ -6,6 +6,8 @@ history.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
 ### Removed
 
 - Every method 0.x marked `[[deprecated]]`, except
@@ -34,6 +36,10 @@ history.
 
 ### Changed
 
+- The soname carries only the major version, `libvault.so.1`, since from 1.0
+  only a major release may break the ABI. 0.x used the major and minor
+  version, such as `libvault.so.0.65`. Programs built against 0.x must be
+  rebuilt.
 - `GoogleCloud::Secrets::generateSecretToken` and `generateSecretKey` stay in
   1.0: Vault has deprecated `gcp/token/:roleset` and `gcp/key/:roleset` but
   still serves them. They will be removed after Vault removes the endpoints.
@@ -337,7 +343,8 @@ without the argument, and the old forms will be removed in a future release.
   healthchecks, so `docker compose up --wait` returns once they are ready.
   `script/bootstrap` no longer needs a TTY or `ansifilter`.
 
-[Unreleased]: https://github.com/abedra/libvault/compare/0.65.1...HEAD
+[Unreleased]: https://github.com/abedra/libvault/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/abedra/libvault/compare/0.65.1...1.0.0
 [0.65.1]: https://github.com/abedra/libvault/compare/0.65.0...0.65.1
 [0.65.0]: https://github.com/abedra/libvault/compare/0.64.0...0.65.0
 [0.64.0]: https://github.com/abedra/libvault/compare/0.63.0...0.64.0
