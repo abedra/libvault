@@ -238,6 +238,14 @@ public:
       const std::string &value) const;
   [[nodiscard]] virtual std::optional<HttpResponse>
   del(const Url &url, const Token &token, const Namespace &ns) const;
+  // A DELETE with a body, such as cancelling a rekey, which takes a nonce.
+  [[nodiscard]] virtual std::optional<HttpResponse>
+  del(const Url &url, const Token &token, const Namespace &ns,
+      const std::string &value) const;
+  // Sent as application/merge-patch+json, which Vault requires for PATCH.
+  [[nodiscard]] virtual std::optional<HttpResponse>
+  patch(const Url &url, const Token &token, const Namespace &ns,
+        const std::string &value) const;
   [[nodiscard]] virtual std::optional<HttpResponse>
   list(const Url &url, const Token &token, const Namespace &ns) const;
 
@@ -253,7 +261,8 @@ private:
   executeRequest(const Url &url, const Token &token, const Namespace &ns,
                  const CurlSetupCallback &callback,
                  const CurlHeaderCallback &headerCallback,
-                 const HttpErrorCallback &errorCallback) const;
+                 const HttpErrorCallback &errorCallback,
+                 const std::string &contentType = "application/json") const;
 
   struct CurlWrapper final {
     explicit CurlWrapper(const Vault::HttpErrorCallback &errorCallback) {
@@ -542,6 +551,14 @@ public:
                                         const Parameters &parameters,
                                         const JsonProducer &jsonProducer);
   static std::optional<std::string> del(const Client &client, const Url &url);
+  static std::optional<std::string> del(const Client &client, const Url &url,
+                                        const Parameters &parameters);
+  static std::optional<std::string> patch(const Client &client, const Url &url,
+                                          const Parameters &parameters);
+  // POSTs `body` as it is, rather than as JSON: for binary uploads such as a
+  // raft snapshot.
+  static std::optional<std::string>
+  postRaw(const Client &client, const Url &url, const std::string &body);
   static std::optional<Vault::AuthenticationResponse>
   authenticate(const Client &client, const Url &url,
                const NoArgJsonProducer &jsonProducer);
@@ -849,6 +866,13 @@ public:
   std::optional<std::string> stepDown();
   std::optional<std::string> unseal(const Parameters &parameters);
   std::optional<std::string> openApi();
+  std::optional<std::string> haStatus();
+  std::optional<std::string> versionHistory();
+  std::optional<std::string> sealBackendStatus();
+  std::optional<std::string> inFlightRequests();
+  std::optional<std::string> experiments();
+  std::optional<std::string> resultantAcl();
+  std::optional<std::string> reload(const Path &subsystem);
 
   class Auth {
   public:
@@ -991,6 +1015,13 @@ public:
     std::optional<std::string> requests();
     std::optional<std::string> entities();
     std::optional<std::string> tokens();
+    std::optional<std::string> activity();
+    std::optional<std::string> activity(const Parameters &query);
+    std::optional<std::string> activityMonthly();
+    std::optional<std::string> activityCumulative(const Parameters &query);
+    std::optional<std::string> exportActivity(const Parameters &query);
+    std::optional<std::string> readConfiguration();
+    std::optional<std::string> configure(const Parameters &parameters);
 
   private:
     Url getUrl(const Path &path);
@@ -1062,6 +1093,14 @@ public:
     static std::optional<std::string> read(const Client &client,
                                            const Url &url);
     static std::optional<std::string> del(const Client &client, const Url &url);
+    static std::optional<std::string> del(const Client &client, const Url &url,
+                                          const Parameters &parameters);
+    static std::optional<std::string>
+    patch(const Client &client, const Url &url, const Parameters &parameters);
+    // POSTs `body` as it is, rather than as JSON: for binary uploads such as a
+    // raft snapshot.
+    static std::optional<std::string>
+    postRaw(const Client &client, const Url &url, const std::string &body);
 
   public:
     class Duo {
@@ -1204,6 +1243,14 @@ public:
     static std::optional<std::string>
     update(const Client &client, const Url &url, const Parameters &parameters);
     static std::optional<std::string> del(const Client &client, const Url &url);
+    static std::optional<std::string> del(const Client &client, const Url &url,
+                                          const Parameters &parameters);
+    static std::optional<std::string>
+    patch(const Client &client, const Url &url, const Parameters &parameters);
+    // POSTs `body` as it is, rather than as JSON: for binary uploads such as a
+    // raft snapshot.
+    static std::optional<std::string>
+    postRaw(const Client &client, const Url &url, const std::string &body);
 
     class ACL {
     public:
@@ -1252,6 +1299,25 @@ public:
       std::optional<std::string> update(const Path &path,
                                         const Parameters &parameters);
       std::optional<std::string> del(const Path &path);
+
+    private:
+      Url getUrl(const Path &path);
+
+      const Client &client_;
+    };
+
+    class Password {
+    public:
+      explicit Password(const Client &client) : client_(client) {}
+
+      std::optional<std::string> list();
+      std::optional<std::string> read(const Path &path);
+      std::optional<std::string> create(const Path &path,
+                                        const Parameters &parameters);
+      std::optional<std::string> update(const Path &path,
+                                        const Parameters &parameters);
+      std::optional<std::string> del(const Path &path);
+      std::optional<std::string> generate(const Path &path);
 
     private:
       Url getUrl(const Path &path);
@@ -1317,6 +1383,303 @@ public:
                                       const Parameters &parameters);
     std::optional<std::string> hash(const Algorithm &algorithm,
                                     const Parameters &parameters);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class Rekey {
+  public:
+    explicit Rekey(const Client &client) : client_(client) {}
+
+    std::optional<std::string> read();
+    std::optional<std::string> start(const Parameters &parameters);
+    std::optional<std::string> cancel(const Parameters &parameters);
+    std::optional<std::string> update(const Parameters &parameters);
+    std::optional<std::string> readBackup();
+    std::optional<std::string> deleteBackup();
+    std::optional<std::string> readVerification();
+    std::optional<std::string> verify(const Parameters &parameters);
+    std::optional<std::string> cancelVerification();
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class RekeyRecoveryKey {
+  public:
+    explicit RekeyRecoveryKey(const Client &client) : client_(client) {}
+
+    std::optional<std::string> read();
+    std::optional<std::string> start(const Parameters &parameters);
+    std::optional<std::string> cancel(const Parameters &parameters);
+    std::optional<std::string> update(const Parameters &parameters);
+    std::optional<std::string> readBackup();
+    std::optional<std::string> deleteBackup();
+    std::optional<std::string> readVerification();
+    std::optional<std::string> verify(const Parameters &parameters);
+    std::optional<std::string> cancelVerification();
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  // /sys/storage/raft, including autopilot and automated snapshots.
+  class Raft {
+  public:
+    explicit Raft(const Client &client) : client_(client) {}
+
+    std::optional<std::string> join(const Parameters &parameters);
+    std::optional<std::string> configuration();
+    std::optional<std::string> removePeer(const Parameters &parameters);
+    std::optional<std::string> bootstrap();
+    // The snapshot is binary data, returned and taken as it is.
+    std::optional<std::string> snapshot();
+    std::optional<std::string> restoreSnapshot(const std::string &snapshot);
+    std::optional<std::string>
+    forceRestoreSnapshot(const std::string &snapshot);
+
+    std::optional<std::string> autopilotState();
+    std::optional<std::string> readAutopilotConfiguration();
+    std::optional<std::string> configureAutopilot(const Parameters &parameters);
+
+    std::optional<std::string> listAutoSnapshotConfigurations();
+    std::optional<std::string> readAutoSnapshotConfiguration(const Path &name);
+    std::optional<std::string>
+    configureAutoSnapshot(const Path &name, const Parameters &parameters);
+    std::optional<std::string>
+    deleteAutoSnapshotConfiguration(const Path &name);
+    std::optional<std::string> autoSnapshotStatus(const Path &name);
+    std::optional<std::string> loadAutoSnapshot(const Path &name,
+                                                const Parameters &parameters);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class Replication {
+  public:
+    explicit Replication(const Client &client) : client_(client) {}
+
+    std::optional<std::string> status();
+    std::optional<std::string> recover();
+    std::optional<std::string> reindex(const Parameters &parameters);
+    std::optional<std::string> merkleCheck();
+
+    class Dr {
+    public:
+      explicit Dr(const Client &client) : client_(client) {}
+
+      std::optional<std::string> status();
+      std::optional<std::string> enablePrimary(const Parameters &parameters);
+      std::optional<std::string> demotePrimary();
+      std::optional<std::string> disablePrimary();
+      std::optional<std::string>
+      generateSecondaryToken(const Parameters &parameters);
+      std::optional<std::string> revokeSecondary(const Parameters &parameters);
+      std::optional<std::string> generatePublicKey();
+      std::optional<std::string> enableSecondary(const Parameters &parameters);
+      std::optional<std::string> promoteSecondary(const Parameters &parameters);
+      std::optional<std::string> disableSecondary(const Parameters &parameters);
+      std::optional<std::string> updatePrimary(const Parameters &parameters);
+
+      std::optional<std::string> readOperationTokenAttempt();
+      std::optional<std::string>
+      startOperationTokenAttempt(const Parameters &parameters);
+      std::optional<std::string> cancelOperationTokenAttempt();
+      std::optional<std::string>
+      updateOperationToken(const Parameters &parameters);
+      std::optional<std::string>
+      deleteOperationToken(const Parameters &parameters);
+      std::optional<std::string> reindexSecondary(const Parameters &parameters);
+      std::optional<std::string>
+      merkleCheckSecondary(const Parameters &parameters);
+
+    private:
+      Url getUrl(const Path &path);
+
+      const Client &client_;
+    };
+
+    class Performance {
+    public:
+      explicit Performance(const Client &client) : client_(client) {}
+
+      std::optional<std::string> status();
+      std::optional<std::string> enablePrimary(const Parameters &parameters);
+      std::optional<std::string> demotePrimary();
+      std::optional<std::string> disablePrimary();
+      std::optional<std::string>
+      generateSecondaryToken(const Parameters &parameters);
+      std::optional<std::string> revokeSecondary(const Parameters &parameters);
+      std::optional<std::string>
+      createPathsFilter(const Path &id, const Parameters &parameters);
+      std::optional<std::string> readPathsFilter(const Path &id);
+      std::optional<std::string> deletePathsFilter(const Path &id);
+      std::optional<std::string> readPrimaryDynamicFilter(const Path &id);
+      std::optional<std::string> readSecondaryDynamicFilter(const Path &id);
+      std::optional<std::string> generatePublicKey();
+      std::optional<std::string> enableSecondary(const Parameters &parameters);
+      std::optional<std::string> promoteSecondary(const Parameters &parameters);
+      std::optional<std::string> disableSecondary();
+      std::optional<std::string> updatePrimary(const Parameters &parameters);
+
+    private:
+      Url getUrl(const Path &path);
+
+      const Client &client_;
+    };
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class Quotas {
+  public:
+    explicit Quotas(const Client &client) : client_(client) {}
+
+    std::optional<std::string> readConfiguration();
+    std::optional<std::string> configure(const Parameters &parameters);
+
+    std::optional<std::string> listRateLimits();
+    std::optional<std::string> readRateLimit(const Path &name);
+    std::optional<std::string> createRateLimit(const Path &name,
+                                               const Parameters &parameters);
+    std::optional<std::string> updateRateLimit(const Path &name,
+                                               const Parameters &parameters);
+    std::optional<std::string> deleteRateLimit(const Path &name);
+
+    std::optional<std::string> listLeaseCounts();
+    std::optional<std::string> readLeaseCount(const Path &name);
+    std::optional<std::string> createLeaseCount(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> updateLeaseCount(const Path &name,
+                                                const Parameters &parameters);
+    std::optional<std::string> deleteLeaseCount(const Path &name);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class Loggers {
+  public:
+    explicit Loggers(const Client &client) : client_(client) {}
+
+    std::optional<std::string> read();
+    std::optional<std::string> read(const Path &name);
+    std::optional<std::string> update(const Parameters &parameters);
+    std::optional<std::string> update(const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> revert();
+    std::optional<std::string> revert(const Path &name);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class LockedUsers {
+  public:
+    explicit LockedUsers(const Client &client) : client_(client) {}
+
+    std::optional<std::string> read();
+    std::optional<std::string> read(const Parameters &query);
+    std::optional<std::string> unlock(const Path &mountAccessor,
+                                      const Path &aliasIdentifier);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class PluginRuntimes {
+  public:
+    explicit PluginRuntimes(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list(const Path &type);
+    std::optional<std::string> reg(const Path &type, const Path &name,
+                                   const Parameters &parameters);
+    std::optional<std::string> read(const Path &type, const Path &name);
+    std::optional<std::string> del(const Path &type, const Path &name);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  class ManagedKeys {
+  public:
+    explicit ManagedKeys(const Client &client) : client_(client) {}
+
+    std::optional<std::string> list(const Path &type);
+    std::optional<std::string> read(const Path &type, const Path &name);
+    std::optional<std::string> create(const Path &type, const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> update(const Path &type, const Path &name,
+                                      const Parameters &parameters);
+    std::optional<std::string> del(const Path &type, const Path &name);
+    std::optional<std::string> testSign(const Path &type, const Path &name,
+                                        const Parameters &parameters);
+
+  private:
+    Url getUrl(const Path &path);
+
+    const Client &client_;
+  };
+
+  // Secrets sync (/sys/sync).
+  class Sync {
+  public:
+    explicit Sync(const Client &client) : client_(client) {}
+
+    std::optional<std::string> configure(const Parameters &parameters);
+
+    std::optional<std::string> listDestinations();
+    std::optional<std::string> listDestinations(const Path &type);
+    std::optional<std::string> readDestination(const Path &type,
+                                               const Path &name);
+    std::optional<std::string> createDestination(const Path &type,
+                                                 const Path &name,
+                                                 const Parameters &parameters);
+    std::optional<std::string> deleteDestination(const Path &type,
+                                                 const Path &name);
+    std::optional<std::string> deleteDestination(const Path &type,
+                                                 const Path &name,
+                                                 const Parameters &query);
+
+    std::optional<std::string> readDestinationAssociations(const Path &type,
+                                                           const Path &name);
+    std::optional<std::string> setAssociation(const Path &type,
+                                              const Path &name,
+                                              const Parameters &parameters);
+    std::optional<std::string> removeAssociation(const Path &type,
+                                                 const Path &name,
+                                                 const Parameters &parameters);
+    std::optional<std::string> listAssociations();
+    std::optional<std::string> readAssociations(const Path &mount,
+                                                const Path &secretName);
+    std::optional<std::string>
+    readAssociatedDestinations(const Parameters &query);
+
+    std::optional<std::string> createGithubApp(const Path &name,
+                                               const Parameters &parameters);
+    std::optional<std::string> readGithubApp(const Path &name);
+    std::optional<std::string> deleteGithubApp(const Path &name);
 
   private:
     Url getUrl(const Path &path);

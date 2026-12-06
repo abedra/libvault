@@ -112,6 +112,9 @@ add_library(
   src/system/generate_root/GenerateRoot.cpp
   src/system/init/Init.cpp
   src/system/leases/Leases.cpp
+  src/system/locked_users/LockedUsers.cpp
+  src/system/loggers/Loggers.cpp
+  src/system/managed_keys/ManagedKeys.cpp
   src/system/license/License.cpp
   src/system/mfa/Duo.cpp
   src/system/mfa/Mfa.cpp
@@ -121,14 +124,22 @@ add_library(
   src/system/mounts/Mounts.cpp
   src/system/namespaces/Namespaces.cpp
   src/system/plugins/Plugins.cpp
+  src/system/plugins/PluginRuntimes.cpp
   src/system/policy/Policy.cpp
   src/system/policies/Policies.cpp
   src/system/policies/ACL.cpp
   src/system/policies/EGP.cpp
+  src/system/policies/Password.cpp
   src/system/policies/RGP.cpp
   src/system/pprof/Pprof.cpp
+  src/system/quotas/Quotas.cpp
   src/system/raw/Raw.cpp
+  src/system/rekey/Rekey.cpp
+  src/system/rekey/RekeyRecoveryKey.cpp
+  src/system/replication/Replication.cpp
   src/system/sealwrap/Sealwrap.cpp
+  src/system/storage/Raft.cpp
+  src/system/sync/Sync.cpp
   src/system/tools/Tools.cpp
   src/system/Sys.cpp
   src/auth/Tokens.cpp)
@@ -266,6 +277,7 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/AuthenticationStrategies.cpp
       test/integration/engines/TransitTests.cpp
       test/integration/system/SysTests.cpp
+      test/integration/system/SysAdditionsTests.cpp
       test/integration/system/AuthTests.cpp
       test/integration/engines/TotpTests.cpp
       test/integration/engines/CubbyholeTests.cpp

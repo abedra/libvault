@@ -206,10 +206,26 @@ issue or submit a pull request for additional support.
 | /sys/raw                    | Yes         | No                 |
 | /sys/sealwrap/rewrap        | Yes         | No                 |
 | /sys/tools                  | Yes         | No                 |
-| /sys/rekey                  | No          | No                 |
-| /sys/rekey-recovery-key     | No          | No                 |
-| /sys/replication            | No          | No                 |
-| /sys/storage                | No          | No                 |
+| /sys/rekey                  | Yes         | Partial            |
+| /sys/rekey-recovery-key     | Yes         | No                 |
+| /sys/replication            | Yes         | No*                |
+| /sys/storage/raft           | Yes         | No                 |
+| /sys/config/reload          | Yes         | No*                |
+| /sys/experiments            | Yes         | Yes                |
+| /sys/ha-status              | Yes         | Yes                |
+| /sys/in-flight-req          | Yes         | Yes                |
+| /sys/internal/counters/activity | Yes     | Yes                |
+| /sys/internal/ui/resultant-acl | Yes      | Yes                |
+| /sys/locked-users           | Yes         | Partial            |
+| /sys/loggers                | Yes         | Yes                |
+| /sys/managed-keys           | Yes         | No*                |
+| /sys/plugins/runtimes/catalog | Yes       | Yes                |
+| /sys/policies/password      | Yes         | Yes                |
+| /sys/quotas                 | Yes         | Partial*           |
+| /sys/seal-backend-status    | Yes         | Yes                |
+| /sys/sync                   | Yes         | No*                |
+| /sys/version-history        | Yes         | Yes                |
+| /sys/monitor                | No          | No                 |
 
 \* Requires an enterprise license and cannot be integration tested
 

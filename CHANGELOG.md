@@ -6,8 +6,31 @@ history.
 
 ## [Unreleased]
 
+### Added
+
+- The rest of the `/sys` API, apart from `/sys/monitor`, which streams:
+  - `Sys::Rekey` and `Sys::RekeyRecoveryKey` (`/sys/rekey`,
+    `/sys/rekey-recovery-key`).
+  - `Sys::Raft` (`/sys/storage/raft`), including autopilot and automated
+    snapshots. Snapshots are returned and restored as binary strings.
+  - `Sys::Replication`, with `Replication::Dr` and `Replication::Performance`.
+  - `Sys::Quotas` (rate limit and lease count quotas, `/sys/quotas/config`).
+  - `Sys::Loggers`, `Sys::LockedUsers`, `Sys::PluginRuntimes`,
+    `Sys::ManagedKeys`, `Sys::Sync` (secrets sync) and
+    `Sys::Policies::Password`.
+  - `Sys::Counters` gains the activity log (`activity`, `activityMonthly`,
+    `activityCumulative`, `exportActivity`) and its configuration.
+  - `Sys::haStatus`, `versionHistory`, `sealBackendStatus`,
+    `inFlightRequests`, `experiments`, `resultantAcl` and `reload`.
+- `HttpClient::patch` and a `HttpClient::del` that sends a body, with matching
+  `HttpConsumer::patch` and `HttpConsumer::del`, and `HttpConsumer::postRaw`
+  for bodies that are not JSON. These are new virtual functions, so
+  `HttpClient`'s ABI changes.
+
 ### Fixed
 
+- Request bodies are sent with an explicit length, so a body holding NUL
+  bytes is no longer cut short.
 - `Identity::IdentityTokens::listNamedKeys` sent a DELETE to
   `identity/oidc/key` instead of a LIST, so it always failed.
 - The README listed a Key Management secrets engine, which libvault does not

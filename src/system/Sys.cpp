@@ -122,6 +122,36 @@ std::optional<std::string> Vault::Sys::openApi() {
   return HttpConsumer::get(client_, getUrl(Path{"internal/specs/openapi"}));
 }
 
+std::optional<std::string> Vault::Sys::haStatus() {
+  return HttpConsumer::get(client_, getUrl(Path{"ha-status"}));
+}
+
+std::optional<std::string> Vault::Sys::versionHistory() {
+  return HttpConsumer::list(client_, getUrl(Path{"version-history"}));
+}
+
+std::optional<std::string> Vault::Sys::sealBackendStatus() {
+  return HttpConsumer::unauthenticated_get(client_,
+                                           getUrl(Path{"seal-backend-status"}));
+}
+
+std::optional<std::string> Vault::Sys::inFlightRequests() {
+  return HttpConsumer::get(client_, getUrl(Path{"in-flight-req"}));
+}
+
+std::optional<std::string> Vault::Sys::experiments() {
+  return HttpConsumer::get(client_, getUrl(Path{"experiments"}));
+}
+
+std::optional<std::string> Vault::Sys::resultantAcl() {
+  return HttpConsumer::get(client_, getUrl(Path{"internal/ui/resultant-acl"}));
+}
+
+std::optional<std::string> Vault::Sys::reload(const Path &subsystem) {
+  return HttpConsumer::post(client_, getUrl(Path{"config/reload/" + subsystem}),
+                            Parameters{});
+}
+
 Vault::Url Vault::Sys::getUrl(const Path &path) {
   return client_.getUrl("/v1/sys/", path);
 }

@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
 #include <optional>
 #include <sstream>
 #include <utility>
@@ -35,6 +36,7 @@ public:
   get(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastMethod_ = "GET";
+    lastBody_.clear();
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -42,8 +44,9 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   post(const Vault::Url &url, const Vault::Token &token,
        [[maybe_unused]] const Vault::Namespace &ns,
-       [[maybe_unused]] const std::string &value) const override {
+       const std::string &value) const override {
     lastMethod_ = "POST";
+    lastBody_ = value;
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -52,6 +55,7 @@ public:
   del(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastMethod_ = "DEL";
+    lastBody_.clear();
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -60,6 +64,7 @@ public:
   list(const Vault::Url &url, const Vault::Token &token,
        [[maybe_unused]] const Vault::Namespace &ns) const override {
     lastMethod_ = "LIST";
+    lastBody_.clear();
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -68,14 +73,38 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   put(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns,
-      [[maybe_unused]] const std::string &value) const override {
+      const std::string &value) const override {
     lastMethod_ = "PUT";
+    lastBody_ = value;
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
+    return response_;
+  }
+
+  [[nodiscard]] std::optional<Vault::HttpResponse>
+  del(const Vault::Url &url, const Vault::Token &token,
+      [[maybe_unused]] const Vault::Namespace &ns,
+      const std::string &value) const override {
+    lastMethod_ = "DEL";
+    lastBody_ = value;
+    lastUrl_ = url.value();
+    tokens_.push_back(token.value());
+    return response_;
+  }
+
+  [[nodiscard]] std::optional<Vault::HttpResponse>
+  patch(const Vault::Url &url, const Vault::Token &token,
+        [[maybe_unused]] const Vault::Namespace &ns,
+        const std::string &value) const override {
+    lastMethod_ = "PATCH";
+    lastBody_ = value;
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
   }
 
   [[nodiscard]] const std::string &lastUrl() const { return lastUrl_; }
+  [[nodiscard]] const std::string &lastBody() const { return lastBody_; }
   [[nodiscard]] const std::string &lastMethod() const { return lastMethod_; }
   [[nodiscard]] const std::vector<std::string> &tokens() const {
     return tokens_;
@@ -85,6 +114,7 @@ private:
   std::optional<Vault::HttpResponse> response_;
   mutable std::string lastUrl_;
   mutable std::string lastMethod_;
+  mutable std::string lastBody_;
   mutable std::vector<std::string> tokens_;
 };
 
@@ -701,4 +731,366 @@ TEST_CASE("IdentityTokens#listNamedKeys sends a LIST, not a DELETE") {
   REQUIRE(httpClient.lastMethod() == "LIST");
   REQUIRE(httpClient.lastUrl() ==
           vaultClient.getUrl("/v1/", Vault::Path{"identity/oidc/key"}).value());
+}
+
+TEST_CASE("Sys#endpoints added for the missing /sys API use the documented "
+          "methods and URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  const Vault::Path name{"n"};
+  const Vault::Path type{"t"};
+
+  Vault::Sys sys(vaultClient);
+  Vault::Sys::Counters counters(vaultClient);
+  Vault::Sys::Rekey rekey(vaultClient);
+  Vault::Sys::RekeyRecoveryKey recovery(vaultClient);
+  Vault::Sys::Raft raft(vaultClient);
+  Vault::Sys::Replication replication(vaultClient);
+  Vault::Sys::Replication::Dr dr(vaultClient);
+  Vault::Sys::Replication::Performance performance(vaultClient);
+  Vault::Sys::Quotas quotas(vaultClient);
+  Vault::Sys::Loggers loggers(vaultClient);
+  Vault::Sys::LockedUsers lockedUsers(vaultClient);
+  Vault::Sys::Policies::Password password(vaultClient);
+  Vault::Sys::PluginRuntimes runtimes(vaultClient);
+  Vault::Sys::ManagedKeys managedKeys(vaultClient);
+  Vault::Sys::Sync sync(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls = {
+      {[&] { return sys.haStatus(); }, "GET", "sys/ha-status"},
+      {[&] { return sys.versionHistory(); }, "LIST", "sys/version-history"},
+      {[&] { return sys.sealBackendStatus(); }, "GET",
+       "sys/seal-backend-status"},
+      {[&] { return sys.inFlightRequests(); }, "GET", "sys/in-flight-req"},
+      {[&] { return sys.experiments(); }, "GET", "sys/experiments"},
+      {[&] { return sys.resultantAcl(); }, "GET",
+       "sys/internal/ui/resultant-acl"},
+      {[&] { return sys.reload(Vault::Path{"license"}); }, "POST",
+       "sys/config/reload/license"},
+
+      {[&] { return counters.activity(); }, "GET",
+       "sys/internal/counters/activity"},
+      {[&] { return counters.activityMonthly(); }, "GET",
+       "sys/internal/counters/activity/monthly"},
+      {[&] { return counters.activityCumulative(none); }, "GET",
+       "sys/internal/counters/activity/cumulative"},
+      {[&] { return counters.exportActivity(none); }, "GET",
+       "sys/internal/counters/activity/export"},
+      {[&] { return counters.readConfiguration(); }, "GET",
+       "sys/internal/counters/config"},
+      {[&] { return counters.configure(none); }, "POST",
+       "sys/internal/counters/config"},
+
+      {[&] { return rekey.read(); }, "GET", "sys/rekey/init"},
+      {[&] { return rekey.start(none); }, "PUT", "sys/rekey/init"},
+      {[&] { return rekey.cancel(none); }, "DEL", "sys/rekey/init"},
+      {[&] { return rekey.update(none); }, "PUT", "sys/rekey/update"},
+      {[&] { return rekey.readBackup(); }, "GET", "sys/rekey/backup"},
+      {[&] { return rekey.deleteBackup(); }, "DEL", "sys/rekey/backup"},
+      {[&] { return rekey.readVerification(); }, "GET", "sys/rekey/verify"},
+      {[&] { return rekey.verify(none); }, "PUT", "sys/rekey/verify"},
+      {[&] { return rekey.cancelVerification(); }, "DEL", "sys/rekey/verify"},
+
+      {[&] { return recovery.read(); }, "GET", "sys/rekey-recovery-key/init"},
+      {[&] { return recovery.start(none); }, "PUT",
+       "sys/rekey-recovery-key/init"},
+      {[&] { return recovery.cancel(none); }, "DEL",
+       "sys/rekey-recovery-key/init"},
+      {[&] { return recovery.update(none); }, "PUT",
+       "sys/rekey-recovery-key/update"},
+      {[&] { return recovery.readBackup(); }, "GET",
+       "sys/rekey/recovery-key-backup"},
+      {[&] { return recovery.deleteBackup(); }, "DEL",
+       "sys/rekey/recovery-key-backup"},
+      {[&] { return recovery.readVerification(); }, "GET",
+       "sys/rekey-recovery-key/verify"},
+      {[&] { return recovery.verify(none); }, "PUT",
+       "sys/rekey-recovery-key/verify"},
+      {[&] { return recovery.cancelVerification(); }, "DEL",
+       "sys/rekey-recovery-key/verify"},
+
+      {[&] { return raft.join(none); }, "POST", "sys/storage/raft/join"},
+      {[&] { return raft.configuration(); }, "GET",
+       "sys/storage/raft/configuration"},
+      {[&] { return raft.removePeer(none); }, "POST",
+       "sys/storage/raft/remove-peer"},
+      {[&] { return raft.bootstrap(); }, "POST", "sys/storage/raft/bootstrap"},
+      {[&] { return raft.snapshot(); }, "GET", "sys/storage/raft/snapshot"},
+      {[&] { return raft.restoreSnapshot("s"); }, "POST",
+       "sys/storage/raft/snapshot"},
+      {[&] { return raft.forceRestoreSnapshot("s"); }, "POST",
+       "sys/storage/raft/snapshot-force"},
+      {[&] { return raft.autopilotState(); }, "GET",
+       "sys/storage/raft/autopilot/state"},
+      {[&] { return raft.readAutopilotConfiguration(); }, "GET",
+       "sys/storage/raft/autopilot/configuration"},
+      {[&] { return raft.configureAutopilot(none); }, "POST",
+       "sys/storage/raft/autopilot/configuration"},
+      {[&] { return raft.listAutoSnapshotConfigurations(); }, "LIST",
+       "sys/storage/raft/snapshot-auto/config"},
+      {[&] { return raft.readAutoSnapshotConfiguration(name); }, "GET",
+       "sys/storage/raft/snapshot-auto/config/n"},
+      {[&] { return raft.configureAutoSnapshot(name, none); }, "POST",
+       "sys/storage/raft/snapshot-auto/config/n"},
+      {[&] { return raft.deleteAutoSnapshotConfiguration(name); }, "DEL",
+       "sys/storage/raft/snapshot-auto/config/n"},
+      {[&] { return raft.autoSnapshotStatus(name); }, "GET",
+       "sys/storage/raft/snapshot-auto/status/n"},
+      {[&] { return raft.loadAutoSnapshot(name, none); }, "POST",
+       "sys/storage/raft/snapshot-auto/snapshot-load/n"},
+
+      {[&] { return replication.status(); }, "GET", "sys/replication/status"},
+      {[&] { return replication.recover(); }, "POST",
+       "sys/replication/recover"},
+      {[&] { return replication.reindex(none); }, "POST",
+       "sys/replication/reindex"},
+      {[&] { return replication.merkleCheck(); }, "POST",
+       "sys/replication/merkle-check"},
+
+      {[&] { return dr.status(); }, "GET", "sys/replication/dr/status"},
+      {[&] { return dr.enablePrimary(none); }, "POST",
+       "sys/replication/dr/primary/enable"},
+      {[&] { return dr.demotePrimary(); }, "POST",
+       "sys/replication/dr/primary/demote"},
+      {[&] { return dr.disablePrimary(); }, "POST",
+       "sys/replication/dr/primary/disable"},
+      {[&] { return dr.generateSecondaryToken(none); }, "POST",
+       "sys/replication/dr/primary/secondary-token"},
+      {[&] { return dr.revokeSecondary(none); }, "POST",
+       "sys/replication/dr/primary/revoke-secondary"},
+      {[&] { return dr.generatePublicKey(); }, "POST",
+       "sys/replication/dr/secondary/generate-public-key"},
+      {[&] { return dr.enableSecondary(none); }, "POST",
+       "sys/replication/dr/secondary/enable"},
+      {[&] { return dr.promoteSecondary(none); }, "POST",
+       "sys/replication/dr/secondary/promote"},
+      {[&] { return dr.disableSecondary(none); }, "POST",
+       "sys/replication/dr/secondary/disable"},
+      {[&] { return dr.updatePrimary(none); }, "POST",
+       "sys/replication/dr/secondary/update-primary"},
+      {[&] { return dr.readOperationTokenAttempt(); }, "GET",
+       "sys/replication/dr/secondary/generate-operation-token/attempt"},
+      {[&] { return dr.startOperationTokenAttempt(none); }, "PUT",
+       "sys/replication/dr/secondary/generate-operation-token/attempt"},
+      {[&] { return dr.cancelOperationTokenAttempt(); }, "DEL",
+       "sys/replication/dr/secondary/generate-operation-token/attempt"},
+      {[&] { return dr.updateOperationToken(none); }, "PUT",
+       "sys/replication/dr/secondary/generate-operation-token/update"},
+      {[&] { return dr.deleteOperationToken(none); }, "POST",
+       "sys/replication/dr/secondary/operation-token/delete"},
+      {[&] { return dr.reindexSecondary(none); }, "POST",
+       "sys/replication/dr/secondary/reindex"},
+      {[&] { return dr.merkleCheckSecondary(none); }, "POST",
+       "sys/replication/dr/secondary/merkle-check"},
+
+      {[&] { return performance.status(); }, "GET",
+       "sys/replication/performance/status"},
+      {[&] { return performance.enablePrimary(none); }, "POST",
+       "sys/replication/performance/primary/enable"},
+      {[&] { return performance.demotePrimary(); }, "POST",
+       "sys/replication/performance/primary/demote"},
+      {[&] { return performance.disablePrimary(); }, "POST",
+       "sys/replication/performance/primary/disable"},
+      {[&] { return performance.generateSecondaryToken(none); }, "POST",
+       "sys/replication/performance/primary/secondary-token"},
+      {[&] { return performance.revokeSecondary(none); }, "POST",
+       "sys/replication/performance/primary/revoke-secondary"},
+      {[&] { return performance.createPathsFilter(name, none); }, "POST",
+       "sys/replication/performance/primary/paths-filter/n"},
+      {[&] { return performance.readPathsFilter(name); }, "GET",
+       "sys/replication/performance/primary/paths-filter/n"},
+      {[&] { return performance.deletePathsFilter(name); }, "DEL",
+       "sys/replication/performance/primary/paths-filter/n"},
+      {[&] { return performance.readPrimaryDynamicFilter(name); }, "GET",
+       "sys/replication/performance/primary/dynamic-filter/n"},
+      {[&] { return performance.readSecondaryDynamicFilter(name); }, "GET",
+       "sys/replication/performance/secondary/dynamic-filter/n"},
+      {[&] { return performance.generatePublicKey(); }, "POST",
+       "sys/replication/performance/secondary/generate-public-key"},
+      {[&] { return performance.enableSecondary(none); }, "POST",
+       "sys/replication/performance/secondary/enable"},
+      {[&] { return performance.promoteSecondary(none); }, "POST",
+       "sys/replication/performance/secondary/promote"},
+      {[&] { return performance.disableSecondary(); }, "POST",
+       "sys/replication/performance/secondary/disable"},
+      {[&] { return performance.updatePrimary(none); }, "POST",
+       "sys/replication/performance/secondary/update-primary"},
+
+      {[&] { return quotas.readConfiguration(); }, "GET", "sys/quotas/config"},
+      {[&] { return quotas.configure(none); }, "POST", "sys/quotas/config"},
+      {[&] { return quotas.listRateLimits(); }, "LIST",
+       "sys/quotas/rate-limit"},
+      {[&] { return quotas.readRateLimit(name); }, "GET",
+       "sys/quotas/rate-limit/n"},
+      {[&] { return quotas.createRateLimit(name, none); }, "POST",
+       "sys/quotas/rate-limit/n"},
+      {[&] { return quotas.updateRateLimit(name, none); }, "POST",
+       "sys/quotas/rate-limit/n"},
+      {[&] { return quotas.deleteRateLimit(name); }, "DEL",
+       "sys/quotas/rate-limit/n"},
+      {[&] { return quotas.listLeaseCounts(); }, "LIST",
+       "sys/quotas/lease-count"},
+      {[&] { return quotas.readLeaseCount(name); }, "GET",
+       "sys/quotas/lease-count/n"},
+      {[&] { return quotas.createLeaseCount(name, none); }, "POST",
+       "sys/quotas/lease-count/n"},
+      {[&] { return quotas.updateLeaseCount(name, none); }, "POST",
+       "sys/quotas/lease-count/n"},
+      {[&] { return quotas.deleteLeaseCount(name); }, "DEL",
+       "sys/quotas/lease-count/n"},
+
+      {[&] { return loggers.read(); }, "GET", "sys/loggers"},
+      {[&] { return loggers.read(name); }, "GET", "sys/loggers/n"},
+      {[&] { return loggers.update(none); }, "POST", "sys/loggers"},
+      {[&] { return loggers.update(name, none); }, "POST", "sys/loggers/n"},
+      {[&] { return loggers.revert(); }, "DEL", "sys/loggers"},
+      {[&] { return loggers.revert(name); }, "DEL", "sys/loggers/n"},
+
+      {[&] { return lockedUsers.read(); }, "GET", "sys/locked-users"},
+      {[&] {
+         return lockedUsers.unlock(Vault::Path{"auth_userpass_1"},
+                                   Vault::Path{"bob"});
+       },
+       "POST", "sys/locked-users/auth_userpass_1/unlock/bob"},
+
+      {[&] { return password.list(); }, "LIST", "sys/policies/password/"},
+      {[&] { return password.read(name); }, "GET", "sys/policies/password/n"},
+      {[&] { return password.create(name, none); }, "PUT",
+       "sys/policies/password/n"},
+      {[&] { return password.update(name, none); }, "PUT",
+       "sys/policies/password/n"},
+      {[&] { return password.del(name); }, "DEL", "sys/policies/password/n"},
+      {[&] { return password.generate(name); }, "GET",
+       "sys/policies/password/n/generate"},
+
+      {[&] { return runtimes.reg(type, name, none); }, "POST",
+       "sys/plugins/runtimes/catalog/t/n"},
+      {[&] { return runtimes.read(type, name); }, "GET",
+       "sys/plugins/runtimes/catalog/t/n"},
+      {[&] { return runtimes.del(type, name); }, "DEL",
+       "sys/plugins/runtimes/catalog/t/n"},
+
+      {[&] { return managedKeys.list(type); }, "LIST", "sys/managed-keys/t"},
+      {[&] { return managedKeys.read(type, name); }, "GET",
+       "sys/managed-keys/t/n"},
+      {[&] { return managedKeys.create(type, name, none); }, "POST",
+       "sys/managed-keys/t/n"},
+      {[&] { return managedKeys.update(type, name, none); }, "POST",
+       "sys/managed-keys/t/n"},
+      {[&] { return managedKeys.del(type, name); }, "DEL",
+       "sys/managed-keys/t/n"},
+      {[&] { return managedKeys.testSign(type, name, none); }, "POST",
+       "sys/managed-keys/t/n/test/sign"},
+
+      {[&] { return sync.configure(none); }, "PATCH", "sys/sync/config"},
+      {[&] { return sync.listDestinations(); }, "LIST",
+       "sys/sync/destinations"},
+      {[&] { return sync.listDestinations(type); }, "LIST",
+       "sys/sync/destinations/t"},
+      {[&] { return sync.readDestination(type, name); }, "GET",
+       "sys/sync/destinations/t/n"},
+      {[&] { return sync.createDestination(type, name, none); }, "POST",
+       "sys/sync/destinations/t/n"},
+      {[&] { return sync.deleteDestination(type, name); }, "DEL",
+       "sys/sync/destinations/t/n"},
+      {[&] { return sync.readDestinationAssociations(type, name); }, "GET",
+       "sys/sync/destinations/t/n/associations"},
+      {[&] { return sync.setAssociation(type, name, none); }, "POST",
+       "sys/sync/destinations/t/n/associations/set"},
+      {[&] { return sync.removeAssociation(type, name, none); }, "POST",
+       "sys/sync/destinations/t/n/associations/remove"},
+      {[&] { return sync.listAssociations(); }, "LIST",
+       "sys/sync/associations"},
+      {[&] { return sync.readAssociations(Vault::Path{"kv"}, name); }, "GET",
+       "sys/sync/associations/kv/n"},
+      {[&] { return sync.createGithubApp(name, none); }, "POST",
+       "sys/sync/github-apps/n"},
+      {[&] { return sync.readGithubApp(name); }, "GET",
+       "sys/sync/github-apps/n"},
+      {[&] { return sync.deleteGithubApp(name); }, "DEL",
+       "sys/sync/github-apps/n"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
+TEST_CASE("Sys#query parameters are encoded and sorted") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+
+  REQUIRE(Vault::Sys::Counters(vaultClient)
+              .activity({{"start_time", "2026-01-01T00:00:00Z"},
+                         {"end_time", "2026-06-30T00:00:00Z"},
+                         {"limit_namespaces", 5}}));
+  REQUIRE(httpClient.lastMethod() == "GET");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/internal/counters/activity") +
+              "?end_time=2026-06-30T00%3A00%3A00Z&limit_namespaces=5"
+              "&start_time=2026-01-01T00%3A00%3A00Z");
+
+  REQUIRE(Vault::Sys::LockedUsers(vaultClient)
+              .read({{"mount_accessor", "auth_userpass_1"}}));
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/locked-users") + "?mount_accessor=auth_userpass_1");
+
+  REQUIRE(
+      Vault::Sys::PluginRuntimes(vaultClient).list(Vault::Path{"container"}));
+  REQUIRE(httpClient.lastMethod() == "LIST");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/plugins/runtimes/catalog") + "?type=container");
+
+  Vault::Sys::Sync sync(vaultClient);
+  REQUIRE(sync.deleteDestination(Vault::Path{"gh"}, Vault::Path{"n"},
+                                 {{"purge", "true"}}));
+  REQUIRE(httpClient.lastMethod() == "DEL");
+  REQUIRE(httpClient.lastUrl() ==
+          url("sys/sync/destinations/gh/n") + "?purge=true");
+  REQUIRE(sync.readAssociatedDestinations(
+      {{"mount", "kv/"}, {"secret_name", "a b"}}));
+  REQUIRE(httpClient.lastUrl() == url("sys/sync/associations/destinations") +
+                                      "?mount=kv%2F&secret_name=a%20b");
+}
+
+TEST_CASE("Sys::Rekey#cancel sends the nonce in the DELETE body") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  REQUIRE(Vault::Sys::Rekey(vaultClient).cancel({{"nonce", "abc"}}));
+  REQUIRE(httpClient.lastMethod() == "DEL");
+  REQUIRE(httpClient.lastBody() == R"({"nonce":"abc"})");
+}
+
+TEST_CASE("Sys::Raft#restoreSnapshot sends the snapshot as it is") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse(""));
+
+  const std::string snapshot{"\x1f\x8b\x00\x01snap", 8};
+  REQUIRE(Vault::Sys::Raft(vaultClient).restoreSnapshot(snapshot));
+  REQUIRE(httpClient.lastMethod() == "POST");
+  REQUIRE(httpClient.lastBody() == snapshot);
 }

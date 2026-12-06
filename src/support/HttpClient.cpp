@@ -6,6 +6,14 @@
 #include <utility>
 
 namespace {
+// Sets the request body. The size is given explicitly so that a body holding
+// NUL bytes, such as a raft snapshot, is sent whole.
+void setBody(CURL *curl, const std::string &value) {
+  curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE,
+                   static_cast<curl_off_t>(value.size()));
+  curl_easy_setopt(curl, CURLOPT_POSTFIELDS, value.c_str());
+}
+
 // curl reads integer options as long, which is 32 bits on Windows. Convert
 // explicitly, saturating values that do not fit. The parentheses around min
 // and max stop windows.h's min and max macros from expanding.
@@ -46,10 +54,7 @@ Vault::HttpClient::post(const Vault::Url &url, const Vault::Token &token,
                         const Vault::Namespace &ns,
                         const std::string &value) const {
   return executeRequest(
-      url, token, ns,
-      [&](CURL *curl) {
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, value.c_str());
-      },
+      url, token, ns, [&](CURL *curl) { setBody(curl, value); },
       [&](curl_slist *chunk) { return chunk; }, errorCallback_);
 }
 
@@ -58,11 +63,8 @@ Vault::HttpClient::post(const Vault::Url &url, const Vault::Token &token,
                         const Vault::Namespace &ns, const std::string &value,
                         const Vault::CurlHeaderCallback &headerCallback) const {
   return executeRequest(
-      url, token, ns,
-      [&](CURL *curl) {
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, value.c_str());
-      },
-      headerCallback, errorCallback_);
+      url, token, ns, [&](CURL *curl) { setBody(curl, value); }, headerCallback,
+      errorCallback_);
 }
 
 std::optional<Vault::HttpResponse>
@@ -89,7 +91,7 @@ Vault::HttpClient::put(const Vault::Url &url, const Vault::Token &token,
       url, token, ns,
       [&](CURL *curl) {
         curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, value.c_str());
+        setBody(curl, value);
       },
       [&](curl_slist *chunk) { return chunk; }, errorCallback_);
 }
@@ -103,6 +105,34 @@ Vault::HttpClient::del(const Vault::Url &url, const Vault::Token &token,
         curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "DELETE");
       },
       [&](curl_slist *chunk) { return chunk; }, errorCallback_);
+}
+
+std::optional<Vault::HttpResponse>
+Vault::HttpClient::del(const Vault::Url &url, const Vault::Token &token,
+                       const Vault::Namespace &ns,
+                       const std::string &value) const {
+  return executeRequest(
+      url, token, ns,
+      [&](CURL *curl) {
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "DELETE");
+        setBody(curl, value);
+      },
+      [&](curl_slist *chunk) { return chunk; }, errorCallback_);
+}
+
+std::optional<Vault::HttpResponse>
+Vault::HttpClient::patch(const Vault::Url &url, const Vault::Token &token,
+                         const Vault::Namespace &ns,
+                         const std::string &value) const {
+  // Vault answers a PATCH with any other content type with 415.
+  return executeRequest(
+      url, token, ns,
+      [&](CURL *curl) {
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PATCH");
+        setBody(curl, value);
+      },
+      [&](curl_slist *chunk) { return chunk; }, errorCallback_,
+      "application/merge-patch+json");
 }
 
 std::optional<Vault::HttpResponse>
@@ -125,7 +155,8 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
     const Vault::Url &url, const Vault::Token &token,
     const Vault::Namespace &ns, const Vault::CurlSetupCallback &setupCallback,
     const Vault::CurlHeaderCallback &curlHeaderCallback,
-    const Vault::HttpErrorCallback &errorCallback) const {
+    const Vault::HttpErrorCallback &errorCallback,
+    const std::string &contentType) const {
   CurlWrapper curlWrapper{errorCallback};
 
   if (!token.empty()) {
@@ -136,7 +167,7 @@ std::optional<Vault::HttpResponse> Vault::HttpClient::executeRequest(
     curlWrapper.appendHeader("X-Vault-Namespace: " + ns);
   }
 
-  curlWrapper.appendHeader("Content-Type: application/json");
+  curlWrapper.appendHeader("Content-Type: " + contentType);
   curlWrapper.setupHeaders(curlHeaderCallback);
 
   if (config_.getVerify()) {
