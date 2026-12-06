@@ -34,6 +34,7 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   get(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns) const override {
+    lastMethod_ = "GET";
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -42,6 +43,7 @@ public:
   post(const Vault::Url &url, const Vault::Token &token,
        [[maybe_unused]] const Vault::Namespace &ns,
        [[maybe_unused]] const std::string &value) const override {
+    lastMethod_ = "POST";
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -49,6 +51,7 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   del(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns) const override {
+    lastMethod_ = "DEL";
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -56,6 +59,7 @@ public:
   [[nodiscard]] std::optional<Vault::HttpResponse>
   list(const Vault::Url &url, const Vault::Token &token,
        [[maybe_unused]] const Vault::Namespace &ns) const override {
+    lastMethod_ = "LIST";
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
@@ -65,12 +69,14 @@ public:
   put(const Vault::Url &url, const Vault::Token &token,
       [[maybe_unused]] const Vault::Namespace &ns,
       [[maybe_unused]] const std::string &value) const override {
+    lastMethod_ = "PUT";
     lastUrl_ = url.value();
     tokens_.push_back(token.value());
     return response_;
   }
 
   [[nodiscard]] const std::string &lastUrl() const { return lastUrl_; }
+  [[nodiscard]] const std::string &lastMethod() const { return lastMethod_; }
   [[nodiscard]] const std::vector<std::string> &tokens() const {
     return tokens_;
   }
@@ -78,6 +84,7 @@ public:
 private:
   std::optional<Vault::HttpResponse> response_;
   mutable std::string lastUrl_;
+  mutable std::string lastMethod_;
   mutable std::vector<std::string> tokens_;
 };
 
@@ -682,4 +689,16 @@ TEST_CASE("Client#works with the library's own strategies") {
   auto copy = owning;
   REQUIRE(copy.getAuthenticationStrategy().authenticate(copy)->token.value() ==
           "owned");
+}
+
+TEST_CASE("IdentityTokens#listNamedKeys sends a LIST, not a DELETE") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+
+  REQUIRE(Vault::Identity::IdentityTokens(vaultClient).listNamedKeys());
+  REQUIRE(httpClient.lastMethod() == "LIST");
+  REQUIRE(httpClient.lastUrl() ==
+          vaultClient.getUrl("/v1/", Vault::Path{"identity/oidc/key"}).value());
 }

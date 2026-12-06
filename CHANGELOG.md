@@ -6,6 +6,13 @@ history.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Identity::IdentityTokens::listNamedKeys` sent a DELETE to
+  `identity/oidc/key` instead of a LIST, so it always failed.
+- The README listed a Key Management secrets engine, which libvault does not
+  implement, and listed MongoDB Atlas twice.
+
 ## [0.64.0] - 2026-12-03
 
 ### Breaking

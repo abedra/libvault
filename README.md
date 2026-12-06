@@ -125,12 +125,10 @@ issue or submit a pull request for additional support.
 | Redshift         | Yes         | No                 |
 | Google Cloud     | Yes         | No                 |
 | Google Cloud KMS | Yes         | No                 |
-| Key Management*  | Yes         | No*                |
 | KMIP             | Yes         | No*                |
 | Key/Value V1     | Yes         | Partial            |
 | Key/Value V2     | Yes         | Partial            |
 | Identity         | Yes         | No                 |
-| MongoDB Atlas    | Yes         | No                 |
 | Nomad            | Yes         | No                 |
 | OpenLDAP         | Yes         | No                 |
 | PKI              | Yes         | Partial            |

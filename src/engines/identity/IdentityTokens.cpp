@@ -27,7 +27,7 @@ Vault::Identity::IdentityTokens::deleteNamedKey(const Path &path) {
 }
 
 std::optional<std::string> Vault::Identity::IdentityTokens::listNamedKeys() {
-  return HttpConsumer::del(client_, getUrl(Path{"key"}));
+  return HttpConsumer::list(client_, getUrl(Path{"key"}));
 }
 
 std::optional<std::string>
