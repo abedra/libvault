@@ -1,8 +1,9 @@
 # Upgrading to libvault 1.0
 
-libvault 1.0 removes every method that 0.x marked `[[deprecated]]`. Each one
-has a replacement that is already available in 0.65, so you can move to the
-replacements now and upgrade to 1.0 without further changes.
+libvault 1.0 removes every method that 0.x marked `[[deprecated]]`, except the
+two Google Cloud methods described [below](#methods-that-stay). Each removed
+method has a replacement that is already available in 0.65, so you can move to
+the replacements now and upgrade to 1.0 without further changes.
 
 To find the calls you need to change, build your project against 0.65 with
 deprecation warnings turned on (they are on by default in GCC and Clang). Each
@@ -56,8 +57,6 @@ These endpoints no longer exist in any supported Vault version.
 
 | Removed | Use instead |
 | --- | --- |
-| `GoogleCloud::Secrets::generateSecretToken(roleset)` | `generateRolesetToken(roleset)` |
-| `GoogleCloud::Secrets::generateSecretKey(roleset)` | `generateRolesetKey(roleset)` |
 | `AWS::Auth::crateRole` | `createRole` |
 | `AWS::Auth::configureIdentityWhitelistTidy` | `configureIdentityAccessListTidy` |
 | `AWS::Auth::readIdentityWhitelistTidy` | `readIdentityAccessListTidy` |
@@ -74,6 +73,15 @@ These endpoints no longer exist in any supported Vault version.
 | `AWS::Auth::listIdentityWhitelist` | `listIdentityAccessList` |
 | `AWS::Auth::deleteIdentityWhitelist` | `deleteIdentityAccessList` |
 | `AWS::Auth::tidyIdentityWhitelist` | `tidyIdentityAccessList` |
+
+## Methods that stay
+
+`GoogleCloud::Secrets::generateSecretToken(roleset)` and
+`generateSecretKey(roleset)` call `gcp/token/:roleset` and `gcp/key/:roleset`,
+which Vault has deprecated but still serves. They remain in 1.0 and will be
+removed only after Vault removes the endpoints. They still carry a deprecation
+warning; `generateRolesetToken(roleset)` and `generateRolesetKey(roleset)` are
+the preferred replacements.
 
 ## CMake options
 

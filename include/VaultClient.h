@@ -2751,9 +2751,11 @@ public:
     std::optional<std::string> readRoleset(const Path &path);
     std::optional<std::string> listRolesets();
     std::optional<std::string> deleteRoleset(const Path &path);
-    [[deprecated("gcp/token/:roleset is deprecated: use generateRolesetToken")]]
+    [[deprecated("Vault deprecated gcp/token/:roleset: prefer "
+                 "generateRolesetToken")]]
     std::optional<std::string> generateSecretToken(const Path &path);
-    [[deprecated("gcp/key/:roleset is deprecated: use generateRolesetKey")]]
+    [[deprecated(
+        "Vault deprecated gcp/key/:roleset: prefer generateRolesetKey")]]
     std::optional<std::string> generateSecretKey(const Path &path);
 
     std::optional<std::string> generateRolesetToken(const Path &name);

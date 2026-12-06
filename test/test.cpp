@@ -3557,6 +3557,407 @@ TEST_CASE("Endpoints#use the documented methods and URLs") {
 #pragma GCC diagnostic pop
 #endif
 
+// The classes that predate the endpoint tables above.
+TEST_CASE("Endpoints#older classes use the documented methods and URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  Vault::Kerberos kerberos(vaultClient);
+  Vault::Identity::Lookup lookup(vaultClient);
+  Vault::Sys::Audit audit(vaultClient);
+  Vault::Sys::Auditing auditing(vaultClient);
+  Vault::Sys::ControlGroup controlGroup(vaultClient);
+  Vault::Sys::GenerateRoot generateRoot(vaultClient);
+  Vault::Sys::Init init(vaultClient);
+  Vault::Sys::Leases leases(vaultClient);
+  Vault::Sys::Namespaces namespaces(vaultClient);
+  Vault::Sys::Policies::ACL acl(vaultClient);
+  Vault::Sys::Policies::RGP rgp(vaultClient);
+  Vault::Sys::Policies::EGP egp(vaultClient);
+  Vault::Sys::Policy policy(vaultClient);
+  Vault::Sys::Pprof pprof(vaultClient);
+  Vault::Sys::Raw raw(vaultClient);
+  Vault::Sys::Sealwrap sealwrap(vaultClient);
+  Vault::Sys::Tools tools(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls{
+      {[&] { return kerberos.configure(none); }, "POST",
+       "auth/kerberos/config"},
+      {[&] { return kerberos.readConfig(); }, "GET", "auth/kerberos/config"},
+      {[&] { return kerberos.configureLdap(none); }, "POST",
+       "auth/kerberos/config/ldap"},
+      {[&] { return kerberos.readLdapConfig(); }, "GET",
+       "auth/kerberos/config/ldap"},
+      {[&] { return kerberos.listGroups(); }, "LIST", "auth/kerberos/groups"},
+      {[&] { return kerberos.readGroup(Vault::Path{"n"}); }, "GET",
+       "auth/kerberos/groups/n"},
+      {[&] { return kerberos.createGroup(Vault::Path{"n"}, none); }, "POST",
+       "auth/kerberos/groups/n"},
+      {[&] { return kerberos.updateGroup(Vault::Path{"n"}, none); }, "POST",
+       "auth/kerberos/groups/n"},
+      {[&] { return kerberos.deleteGroup(Vault::Path{"n"}); }, "DEL",
+       "auth/kerberos/groups/n"},
+      {[&] { return kerberos.login(none); }, "POST", "auth/kerberos/login"},
+      {[&] { return lookup.lookupEntity(none); }, "POST",
+       "identity/lookup/entity"},
+      {[&] { return lookup.lookupGroup(none); }, "POST",
+       "identity/lookup/group"},
+      {[&] { return audit.read(); }, "GET", "sys/audit"},
+      {[&] { return audit.enable(Vault::Path{"n"}, none, none); }, "PUT",
+       "sys/audit/n"},
+      {[&] { return audit.disable(Vault::Path{"n"}); }, "DEL", "sys/audit/n"},
+      {[&] { return auditing.list(); }, "GET",
+       "sys/config/auditing/request-headers"},
+      {[&] { return auditing.read(Vault::Path{"n"}); }, "GET",
+       "sys/config/auditing/request-headers/n"},
+      {[&] { return auditing.create(Vault::Path{"n"}, none); }, "PUT",
+       "sys/config/auditing/request-headers/n"},
+      {[&] { return auditing.update(Vault::Path{"n"}, none); }, "PUT",
+       "sys/config/auditing/request-headers/n"},
+      {[&] { return auditing.del(Vault::Path{"n"}); }, "DEL",
+       "sys/config/auditing/request-headers/n"},
+      {[&] { return controlGroup.read(); }, "GET", "sys/config/control-group"},
+      {[&] { return controlGroup.configure(none); }, "PUT",
+       "sys/config/control-group"},
+      {[&] { return controlGroup.del(); }, "DEL", "sys/config/control-group"},
+      {[&] { return controlGroup.authorize(none); }, "POST",
+       "sys/control-group/authorize"},
+      {[&] { return controlGroup.request(none); }, "POST",
+       "sys/control-group/request"},
+      {[&] { return generateRoot.read(); }, "GET", "sys/generate-root/attempt"},
+      {[&] { return generateRoot.start(none); }, "PUT",
+       "sys/generate-root/attempt"},
+      {[&] { return generateRoot.cancel(); }, "DEL",
+       "sys/generate-root/attempt"},
+      {[&] { return generateRoot.update(none); }, "PUT",
+       "sys/generate-root/update"},
+      {[&] { return init.read(); }, "GET", "sys/init"},
+      {[&] { return init.start(none); }, "PUT", "sys/init"},
+      {[&] { return leases.read(none); }, "PUT", "sys/leases/lookup"},
+      {[&] { return leases.list(Vault::Path{"n"}); }, "LIST",
+       "sys/leases/lookup/n"},
+      {[&] { return leases.renew(none); }, "PUT", "sys/leases/renew"},
+      {[&] { return leases.revoke(none); }, "PUT", "sys/leases/revoke"},
+      {[&] { return leases.revokeForce(Vault::Path{"n"}, none); }, "PUT",
+       "sys/leases/revoke-force/n"},
+      {[&] { return leases.revokePrefix(Vault::Path{"n"}, none); }, "PUT",
+       "sys/leases/revoke-prefix/n"},
+      {[&] { return leases.tidy(none); }, "POST", "sys/leases/tidy"},
+      {[&] { return namespaces.list(); }, "LIST", "sys/namespaces/"},
+      {[&] { return namespaces.read(Vault::Path{"n"}); }, "GET",
+       "sys/namespaces/n"},
+      {[&] { return namespaces.create(Vault::Path{"n"}, none); }, "POST",
+       "sys/namespaces/n"},
+      {[&] { return namespaces.del(Vault::Path{"n"}); }, "DEL",
+       "sys/namespaces/n"},
+      {[&] { return acl.list(); }, "LIST", "sys/policies/acl/"},
+      {[&] { return acl.read(Vault::Path{"n"}); }, "GET", "sys/policies/acl/n"},
+      {[&] { return acl.create(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/acl/n"},
+      {[&] { return acl.update(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/acl/n"},
+      {[&] { return acl.del(Vault::Path{"n"}); }, "DEL", "sys/policies/acl/n"},
+      {[&] { return rgp.list(); }, "LIST", "sys/policies/rgp/"},
+      {[&] { return rgp.read(Vault::Path{"n"}); }, "GET", "sys/policies/rgp/n"},
+      {[&] { return rgp.create(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/rgp/n"},
+      {[&] { return rgp.update(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/rgp/n"},
+      {[&] { return rgp.del(Vault::Path{"n"}); }, "DEL", "sys/policies/rgp/n"},
+      {[&] { return egp.list(); }, "LIST", "sys/policies/egp/"},
+      {[&] { return egp.read(Vault::Path{"n"}); }, "GET", "sys/policies/egp/n"},
+      {[&] { return egp.create(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/egp/n"},
+      {[&] { return egp.update(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policies/egp/n"},
+      {[&] { return egp.del(Vault::Path{"n"}); }, "DEL", "sys/policies/egp/n"},
+      {[&] { return policy.list(); }, "GET", "sys/policy/"},
+      {[&] { return policy.read(Vault::Path{"n"}); }, "GET", "sys/policy/n"},
+      {[&] { return policy.create(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policy/n"},
+      {[&] { return policy.update(Vault::Path{"n"}, none); }, "PUT",
+       "sys/policy/n"},
+      {[&] { return policy.del(Vault::Path{"n"}); }, "DEL", "sys/policy/n"},
+      {[&] { return pprof.index(); }, "GET", "sys/pprof/"},
+      {[&] { return pprof.cmdline(); }, "GET", "sys/pprof/cmdline"},
+      {[&] { return pprof.goroutine(); }, "GET", "sys/pprof/goroutine"},
+      {[&] { return pprof.heap(); }, "GET", "sys/pprof/heap"},
+      {[&] { return pprof.profile(); }, "GET", "sys/pprof/profile"},
+      {[&] { return pprof.symbol(); }, "GET", "sys/pprof/symbol"},
+      {[&] { return pprof.trace(); }, "GET", "sys/pprof/trace"},
+      {[&] { return raw.list(Vault::Path{"n"}); }, "LIST", "sys/raw/n"},
+      {[&] { return raw.read(Vault::Path{"n"}); }, "GET", "sys/raw/n"},
+      {[&] { return raw.create(Vault::Path{"n"}, none); }, "PUT", "sys/raw/n"},
+      {[&] { return raw.update(Vault::Path{"n"}, none); }, "PUT", "sys/raw/n"},
+      {[&] { return raw.del(Vault::Path{"n"}); }, "DEL", "sys/raw/n"},
+      {[&] { return sealwrap.read(); }, "GET", "sys/sealwrap/rewrap"},
+      {[&] { return sealwrap.start(); }, "POST", "sys/sealwrap/rewrap"},
+      {[&] { return tools.random(Vault::Path{"16"}, none); }, "POST",
+       "sys/tools/random/16"},
+      {[&] { return tools.hash(Vault::Algorithms::SHA2_256, none); }, "POST",
+       "sys/tools/hash/sha2-256"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    httpClient.Reset();
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
+// The calls that only the integration tests made before.
+TEST_CASE("Endpoints#integration-tested calls use the documented methods and "
+          "URLs") {
+  auto strategy = SuccessfulAuth();
+  auto httpClient = MockHttpClient(config);
+  auto vaultClient = MockVaultClient(config, strategy, httpClient);
+  httpClient.SetResponse(okResponse("{}"));
+  const auto url = [&](const std::string &path) {
+    return vaultClient.getUrl("/v1/", Vault::Path{path}).value();
+  };
+  const Vault::Parameters none{};
+  Vault::Sys sys(vaultClient);
+  Vault::Sys::Auth auth(vaultClient);
+  Vault::Sys::Mounts mounts(vaultClient);
+  Vault::Sys::UI ui(vaultClient);
+  Vault::Tokens tokens(vaultClient);
+  Vault::AppRole appRole(vaultClient);
+  Vault::UserPass userPass(vaultClient);
+  Vault::GitHub github(vaultClient);
+  Vault::Okta okta(vaultClient);
+  Vault::Radius radius(vaultClient);
+  Vault::OCI oci(vaultClient);
+  Vault::Tls tls(vaultClient);
+  Vault::Cubbyhole cubbyhole(vaultClient);
+  Vault::Database database(vaultClient);
+  Vault::KeyValue kv(vaultClient);
+  Vault::KeyValue kv1(vaultClient, Vault::SecretMount{"kv"},
+                      Vault::KeyValue::Version::v1);
+  Vault::Pki pki(vaultClient);
+  Vault::RabbitMq rabbitmq(vaultClient);
+  Vault::SSH ssh(vaultClient);
+  Vault::Totp totp(vaultClient);
+  Vault::Transit transit(vaultClient);
+  Vault::Nomad nomad(vaultClient);
+  Vault::Consul consul(vaultClient);
+  Vault::AliCloud::Secrets alicloud(vaultClient);
+
+  struct Call {
+    std::function<std::optional<std::string>()> call;
+    std::string method;
+    std::string path;
+  };
+  const std::vector<Call> calls{
+      {[&] { return sys.leader(); }, "GET", "sys/leader"},
+      {[&] { return sys.health(); }, "GET", "sys/health"},
+      {[&] { return sys.wrap(none, Vault::TTL{60}); }, "POST",
+       "sys/wrapping/wrap"},
+      {[&] { return sys.lookup(Vault::Token{"t"}); }, "POST",
+       "sys/wrapping/lookup"},
+      {[&] { return sys.rewrap(Vault::Token{"t"}); }, "POST",
+       "sys/wrapping/rewrap"},
+      {[&] { return auth.list(); }, "GET", "sys/auth"},
+      {[&] { return auth.enable(Vault::Path{"n"}, none); }, "POST",
+       "sys/auth/n"},
+      {[&] { return auth.disable(Vault::Path{"n"}); }, "DEL", "sys/auth/n"},
+      {[&] { return auth.readTuning(Vault::Path{"n"}); }, "GET",
+       "sys/auth/n/tune"},
+      {[&] { return auth.tune(Vault::Path{"n"}, none); }, "POST",
+       "sys/auth/n/tune"},
+      {[&] { return mounts.enable(Vault::SecretMount{"n"}, none, none, none); },
+       "POST", "sys/mounts/n"},
+      {[&] { return mounts.disable(Vault::SecretMount{"n"}); }, "DEL",
+       "sys/mounts/n"},
+      {[&] { return ui.configure(Vault::Path{"n"}, none); }, "PUT",
+       "sys/config/ui/headers/n"},
+      {[&] { return ui.del(Vault::Path{"n"}); }, "DEL",
+       "sys/config/ui/headers/n"},
+      {[&] { return tokens.listAccessors(); }, "LIST", "auth/token/accessors"},
+      {[&] { return tokens.createToken(none); }, "POST", "auth/token/create"},
+      {[&] { return tokens.createTokenOrphan(none); }, "POST",
+       "auth/token/create-orphan"},
+      {[&] { return tokens.createTokenWithRole(Vault::Path{"n"}, none); },
+       "POST", "auth/token/create/n"},
+      {[&] { return tokens.createWrappedToken(none, Vault::TTL{60}); }, "POST",
+       "auth/token/create"},
+      {[&] { return tokens.lookupToken(none); }, "POST", "auth/token/lookup"},
+      {[&] { return tokens.lookupTokenSelf(); }, "GET",
+       "auth/token/lookup-self"},
+      {[&] { return tokens.lookupTokenAccessor(none); }, "POST",
+       "auth/token/lookup-accessor"},
+      {[&] { return tokens.renewToken(none); }, "POST", "auth/token/renew"},
+      {[&] { return tokens.renewTokenSelf(none); }, "POST",
+       "auth/token/renew-self"},
+      {[&] { return tokens.renewTokenAccessor(none); }, "POST",
+       "auth/token/renew-accessor"},
+      {[&] { return tokens.revokeToken(none); }, "POST", "auth/token/revoke"},
+      {[&] { return tokens.revokeTokenSelf(); }, "POST",
+       "auth/token/revoke-self"},
+      {[&] { return tokens.revokeTokenAccessor(none); }, "POST",
+       "auth/token/revoke-accessor"},
+      {[&] { return tokens.revokeTokenAndOrphanChildren(none); }, "POST",
+       "auth/token/revoke-orphan"},
+      {[&] { return tokens.readTokenRole(Vault::Path{"n"}); }, "GET",
+       "auth/token/roles/n"},
+      {[&] { return tokens.listTokenRoles(); }, "LIST", "auth/token/roles"},
+      {[&] { return tokens.createTokenRole(Vault::Path{"n"}, none); }, "POST",
+       "auth/token/roles/n"},
+      {[&] { return tokens.deleteTokenRole(Vault::Path{"n"}); }, "DEL",
+       "auth/token/roles/n"},
+      {[&] { return tokens.tidyTokens(); }, "POST", "auth/token/tidy"},
+      {[&] { return appRole.create(Vault::Path{"n"}, none); }, "POST",
+       "auth/approle/role/n"},
+      {[&] { return appRole.getRoleId(Vault::Path{"n"}); }, "GET",
+       "auth/approle/role/n/role-id"},
+      {[&] { return appRole.generateSecretId(Vault::Path{"n"}, none); }, "POST",
+       "auth/approle/role/n/secret-id"},
+      {[&] { return appRole.listSecretAccessors(Vault::Path{"n"}); }, "LIST",
+       "auth/approle/role/n/secret-id"},
+      {[&] { return userPass.createUser(Vault::Path{"n"}, none); }, "POST",
+       "auth/userpass/users/n"},
+      {[&] { return userPass.deleteUser(Vault::Path{"n"}); }, "DEL",
+       "auth/userpass/users/n"},
+      {[&] { return userPass.listUsers(); }, "LIST", "auth/userpass/users"},
+      {[&] { return userPass.login(Vault::Path{"n"}, none); }, "POST",
+       "auth/userpass/login/n"},
+      {[&] { return github.configure(none); }, "POST", "auth/github/config"},
+      {[&] { return github.mapGithubTeams(Vault::Path{"n"}, none); }, "POST",
+       "auth/github/map/teams/n"},
+      {[&] { return github.mapGithubUsers(Vault::Path{"n"}, none); }, "POST",
+       "auth/github/map/users/n"},
+      {[&] { return okta.registerUser(Vault::Path{"n"}, none); }, "POST",
+       "auth/okta/users/n"},
+      {[&] { return okta.registerGroup(Vault::Path{"n"}, none); }, "POST",
+       "auth/okta/groups/n"},
+      {[&] { return radius.registerUser(Vault::Path{"n"}, none); }, "POST",
+       "auth/radius/users/n"},
+      {[&] { return radius.configure(none); }, "POST", "auth/radius/config"},
+      {[&] { return okta.configure(none); }, "POST", "auth/okta/config"},
+      {[&] { return oci.configure(none); }, "POST", "auth/oci/config"},
+      {[&] { return oci.readConfig(); }, "GET", "auth/oci/config"},
+      {[&] { return tls.configure(none); }, "POST", "auth/cert/config"},
+      {[&] { return cubbyhole.create(Vault::Path{"n"}, none); }, "POST",
+       "cubbyhole/n"},
+      {[&] { return cubbyhole.read(Vault::Path{"n"}); }, "GET", "cubbyhole/n"},
+      {[&] { return cubbyhole.list(Vault::Path{"n"}); }, "LIST", "cubbyhole/n"},
+      {[&] { return cubbyhole.del(Vault::Path{"n"}); }, "DEL", "cubbyhole/n"},
+      {[&] { return database.configureConnection(Vault::Path{"n"}, none); },
+       "POST", "database/config/n"},
+      {[&] { return database.createRole(Vault::Path{"n"}, none); }, "POST",
+       "database/roles/n"},
+      {[&] { return database.deleteRole(Vault::Path{"n"}); }, "DEL",
+       "database/roles/n"},
+      {[&] { return database.generateCredentials(Vault::Path{"n"}); }, "GET",
+       "database/creds/n"},
+      {[&] { return kv.list(Vault::Path{"n"}); }, "LIST", "secret/metadata/n"},
+      {[&] { return kv.del(Vault::Path{"n"}); }, "DEL", "secret/data/n"},
+      {[&] { return kv.del(Vault::Path{"n"}, {1}); }, "POST",
+       "secret/delete/n"},
+      {[&] { return kv.updateConfig(none); }, "POST", "secret/config"},
+      {[&] { return kv.readMetadata(Vault::Path{"n"}); }, "GET",
+       "secret/metadata/n"},
+      {[&] { return kv.updateMetadata(Vault::Path{"n"}, none); }, "POST",
+       "secret/metadata/n"},
+      {[&] { return kv.deleteMetadata(Vault::Path{"n"}); }, "DEL",
+       "secret/metadata/n"},
+      {[&] { return kv.readSubkeys(Vault::Path{"n"}); }, "GET",
+       "secret/subkeys/n"},
+      {[&] { return kv1.list(Vault::Path{"n"}); }, "LIST", "kv/n"},
+      {[&] { return kv1.del(Vault::Path{"n"}); }, "DEL", "kv/n"},
+      {[&] {
+         return pki.generateRoot(Vault::RootCertificateTypes::INTERNAL, none);
+       },
+       "POST", "pki/root/generate/internal"},
+      {[&] { return pki.setUrls(none); }, "POST", "pki/config/urls"},
+      {[&] { return pki.createRole(Vault::Path{"n"}, none); }, "POST",
+       "pki/roles/n"},
+      {[&] { return pki.readRole(Vault::Path{"n"}); }, "GET", "pki/roles/n"},
+      {[&] { return pki.issue(Vault::Path{"n"}, none); }, "POST",
+       "pki/issue/n"},
+      {[&] { return pki.listCertificates(); }, "LIST", "pki/certs"},
+      {[&] { return pki.readCertificate(Vault::Path{"n"}); }, "GET",
+       "pki/cert/n"},
+      {[&] { return pki.readCrlConfiguration(); }, "GET", "pki/config/crl"},
+      {[&] { return pki.setCrlConfiguration(none); }, "POST", "pki/config/crl"},
+      {[&] { return pki.rotateCrl(); }, "GET", "pki/crl/rotate"},
+      {[&] { return pki.revokeCertificate(none); }, "POST", "pki/revoke"},
+      {[&] { return rabbitmq.configureConnection(none); }, "POST",
+       "rabbitmq/config/connection"},
+      {[&] { return rabbitmq.configureLease(none); }, "POST",
+       "rabbitmq/config/lease"},
+      {[&] { return rabbitmq.createRole(Vault::Path{"n"}, none); }, "POST",
+       "rabbitmq/roles/n"},
+      {[&] { return rabbitmq.deleteRole(Vault::Path{"n"}); }, "DEL",
+       "rabbitmq/roles/n"},
+      {[&] { return rabbitmq.generateCredentials(Vault::Path{"n"}); }, "GET",
+       "rabbitmq/creds/n"},
+      {[&] { return ssh.configureCA(none); }, "POST", "ssh/config/ca"},
+      {[&] { return ssh.createRole(Vault::Path{"n"}, none); }, "POST",
+       "ssh/roles/n"},
+      {[&] { return ssh.deleteRole(Vault::Path{"n"}); }, "DEL", "ssh/roles/n"},
+      {[&] { return ssh.readPublicKey(); }, "GET", "ssh/public_key"},
+      {[&] { return totp.create(Vault::Path{"n"}, none); }, "POST",
+       "totp/keys/n"},
+      {[&] { return totp.read(Vault::Path{"n"}); }, "GET", "totp/keys/n"},
+      {[&] { return totp.list(); }, "LIST", "totp/keys"},
+      {[&] { return totp.del(Vault::Path{"n"}); }, "DEL", "totp/keys/n"},
+      {[&] { return totp.generate(Vault::Path{"n"}); }, "GET", "totp/code/n"},
+      {[&] { return totp.validate(Vault::Path{"n"}, none); }, "POST",
+       "totp/code/n"},
+      {[&] { return transit.createKey(Vault::Path{"n"}, none); }, "POST",
+       "transit/keys/n"},
+      {[&] { return transit.readKey(Vault::Path{"n"}); }, "GET",
+       "transit/keys/n"},
+      {[&] { return transit.deleteKey(Vault::Path{"n"}); }, "DEL",
+       "transit/keys/n"},
+      {[&] { return transit.updateKeyConfiguration(Vault::Path{"n"}, none); },
+       "POST", "transit/keys/n/config"},
+      {[&] { return transit.encrypt(Vault::Path{"n"}, none); }, "POST",
+       "transit/encrypt/n"},
+      {[&] { return transit.generateDataKey(Vault::Path{"n"}, none); }, "POST",
+       "transit/datakey/plaintext/n"},
+      {[&] { return transit.generateWrappedDataKey(Vault::Path{"n"}, none); },
+       "POST", "transit/datakey/wrapped/n"},
+      {[&] { return transit.generateRandomBytes(16, none); }, "POST",
+       "transit/random/16"},
+      {[&] { return transit.hash(Vault::Algorithms::SHA2_256, none); }, "POST",
+       "transit/hash/sha2-256"},
+      {[&] {
+         return transit.hmac(Vault::Path{"n"}, Vault::Algorithms::SHA2_256,
+                             none);
+       },
+       "POST", "transit/hmac/n/sha2-256"},
+      {[&] { return transit.backup(Vault::Path{"n"}); }, "GET",
+       "transit/backup/n"},
+      {[&] { return nomad.configureAccess(none); }, "POST",
+       "nomad/config/access"},
+      {[&] { return nomad.readLeaseConfiguration(); }, "GET",
+       "nomad/config/lease"},
+      {[&] { return consul.configure(none); }, "POST", "consul/config/access"},
+      {[&] { return alicloud.createConfig(none); }, "POST", "alicloud/config"},
+  };
+
+  for (const auto &call : calls) {
+    INFO(call.method << " " << call.path);
+    httpClient.Reset();
+    REQUIRE(call.call());
+    REQUIRE(httpClient.lastMethod() == call.method);
+    REQUIRE(httpClient.lastUrl() == url(call.path));
+  }
+}
+
 TEST_CASE("HttpConsumer#failed requests") {
   const Vault::Url url{"https://localhost:8200/v1/secret/data/a"};
   const Vault::Parameters none{};

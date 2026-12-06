@@ -13,12 +13,7 @@
 // storage, and replication, managed keys, secrets sync and lease count quotas
 // need Vault Enterprise, so those are covered by the unit tests only.
 
-namespace {
-nlohmann::json parse(const std::optional<std::string> &response) {
-  REQUIRE(response);
-  return nlohmann::json::parse(response.value());
-}
-} // namespace
+using TestHelpers::parse;
 
 TEST_CASE("Sys status endpoints") {
   Vault::Client vaultClient = TestHelpers::Token::login();

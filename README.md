@@ -13,7 +13,7 @@ be accepted due to inconsistent implementations of optional.
 
 ## Upgrading to 1.0
 
-libvault 1.0 removes every method that is marked `[[deprecated]]` in 0.x.
+libvault 1.0 removes the methods that are marked `[[deprecated]]` in 0.x.
 [UPGRADING.md](UPGRADING.md) lists each one with its replacement, all of which
 are available now.
 
@@ -113,10 +113,10 @@ free to file an issue or submit a pull request if you find something missing.
 
 | Secret Backend   | Implemented | Integration Tested |
 |------------------|-------------|--------------------|
-| Active Directory | Yes         | No                 |
+| Active Directory | Yes         | Partial            |
 | Ali Cloud        | Yes         | Partial            |
-| AWS              | Yes         | No                 |
-| Azure            | Yes         | No                 |
+| AWS              | Yes         | Partial            |
+| Azure            | Yes         | Partial            |
 | Consul           | Yes         | Partial            |
 | Cubbyhole        | Yes         | Yes                |
 | Cassandra        | Yes         | No                 |
@@ -125,26 +125,26 @@ free to file an issue or submit a pull request if you find something missing.
 | Influxdb         | Yes         | No                 |
 | HanaDB           | Yes         | No                 |
 | MongoDB          | Yes         | No                 |
-| MongoDB Atlas    | Yes         | No                 |
+| MongoDB Atlas    | Yes         | Partial            |
 | MSSQL            | Yes         | No                 |
 | MySQL/MariaDB    | Yes         | No                 |
 | Oracle           | Yes         | No                 |
 | PostgreSQL       | Yes         | Partial            |
 | Redshift         | Yes         | No                 |
-| Google Cloud     | Yes         | No                 |
-| Google Cloud KMS | Yes         | No                 |
+| Google Cloud     | Yes         | Partial            |
+| Google Cloud KMS | Yes         | Partial            |
 | Key Management   | Yes         | No*                |
 | KMIP             | Yes         | No*                |
-| Key/Value V1     | Yes         | Partial            |
-| Key/Value V2     | Yes         | Partial            |
-| Identity         | Yes         | Partial            |
-| Kubernetes       | Yes         | No                 |
+| Key/Value V1     | Yes         | Yes                |
+| Key/Value V2     | Yes         | Yes                |
+| Identity         | Yes         | Yes                |
+| Kubernetes       | Yes         | Partial            |
 | Nomad            | Yes         | Partial            |
-| OpenLDAP         | Yes         | No                 |
+| OpenLDAP         | Yes         | Partial            |
 | PKI              | Yes         | Partial            |
-| RabbitMQ         | Yes         | Partial            |
-| SSH              | Yes         | Partial            |
-| Terraform Cloud  | Yes         | No                 |
+| RabbitMQ         | Yes         | Yes                |
+| SSH              | Yes         | Yes                |
+| Terraform Cloud  | Yes         | Partial            |
 | TOTP             | Yes         | Yes                |
 | Transform        | Yes         | No*                |
 | Transit          | Yes         | Partial            |
@@ -165,24 +165,24 @@ Vault::Transit transit(vaultClient, Vault::SecretMount{"team-a/transit"});
 
 | Auth Method       | Implemented | Integration Tested |
 |-------------------|-------------|--------------------|
-| AliCloud          | Yes         | No                 |
-| AppRole           | Yes         | Partial            |
+| AliCloud          | Yes         | Partial            |
+| AppRole           | Yes         | Yes                |
 | AWS               | Yes         | Partial            |
-| Azure             | Yes         | No                 |
-| Cloud Foundry     | Yes         | No                 |
+| Azure             | Yes         | Partial            |
+| Cloud Foundry     | Yes         | Partial            |
 | GitHub            | Yes         | Partial            |
-| Google Cloud      | Yes         | No                 |
-| JWT/OIDC          | Yes         | No                 |
-| Kerberos          | Yes         | No                 |
-| Kubernetes        | Yes         | No                 |
-| LDAP              | Yes         | No                 |
+| Google Cloud      | Yes         | Partial            |
+| JWT/OIDC          | Yes         | Partial            |
+| Kerberos          | Yes         | Partial            |
+| Kubernetes        | Yes         | Partial            |
+| LDAP              | Yes         | Partial            |
 | OCI               | Yes         | Partial            |
 | Okta              | Yes         | Partial            |
 | RADIUS            | Yes         | Partial            |
 | SAML              | Yes         | No*                |
 | TLS Certificate   | Yes         | Partial            |
 | Tokens            | Yes         | Yes                |
-| Username/Password | Yes         | Partial            |
+| Username/Password | Yes         | Yes                |
 
 \* Requires Vault Enterprise, so the open-source dev server can't test it. See
 [Vault Enterprise tests](#vault-enterprise-tests).
@@ -201,44 +201,44 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/leader                 | Yes         | Yes                |
 | /sys/auth                   | Yes         | Yes                |
 | /sys/wrapping               | Yes         | Yes                |
-| /sys/audit                  | Yes         | No                 |
-| /sys/audit-hash             | Yes         | No                 |
-| /sys/capabilities           | Yes         | No                 |
-| /sys/capabilities-accessor  | Yes         | No                 |
-| /sys/capabilities-self      | Yes         | No                 |
-| /sys/config/auditing        | Yes         | No                 |
+| /sys/audit                  | Yes         | Yes                |
+| /sys/audit-hash             | Yes         | Yes                |
+| /sys/capabilities           | Yes         | Yes                |
+| /sys/capabilities-accessor  | Yes         | Yes                |
+| /sys/capabilities-self      | Yes         | Yes                |
+| /sys/config/auditing        | Yes         | Yes                |
 | /sys/config/control-group   | Yes         | No*                |
-| /sys/config/cors            | Yes         | No                 |
-| /sys/config/state           | Yes         | No                 |
-| /sys/config/ui              | Yes         | Partial            |
+| /sys/config/cors            | Yes         | Yes                |
+| /sys/config/state           | Yes         | Yes                |
+| /sys/config/ui              | Yes         | Yes                |
 | /sys/control-group          | Yes         | No*                |
-| /sys/host-info              | Yes         | No                 |
-| /sys/init                   | Yes         | No                 |
+| /sys/host-info              | Yes         | Yes                |
+| /sys/init                   | Yes         | Yes                |
 | /sys/internal/counters      | Yes         | Partial            |
 | /sys/plugins/reload/backend | Yes         | No                 |
-| /sys/internal/ui/mounts     | Yes         | No                 |
-| /sys/key-status             | Yes         | No                 |
-| /sys/leases                 | Yes         | No                 |
+| /sys/internal/ui/mounts     | Yes         | Yes                |
+| /sys/key-status             | Yes         | Yes                |
+| /sys/leases                 | Yes         | Yes                |
 | /sys/license                | Deprecated  | No                 |
-| /sys/metrics                | Yes         | No                 |
-| /sys/mounts                 | Yes         | Partial            |
-| /sys/remount                | Yes         | No                 |
-| /sys/rotate                 | Yes         | No                 |
+| /sys/metrics                | Yes         | Yes                |
+| /sys/mounts                 | Yes         | Yes                |
+| /sys/remount                | Yes         | Yes                |
+| /sys/rotate                 | Yes         | Yes                |
 | /sys/seal                   | Yes         | No                 |
-| /sys/seal-status            | Yes         | No                 |
+| /sys/seal-status            | Yes         | Yes                |
 | /sys/step-down              | Yes         | No                 |
 | /sys/unseal                 | Yes         | No                 |
 | /sys/mfa                    | Yes         | No*                |
 | /sys/namespaces             | Yes         | No*                |
-| /sys/generate-root          | Yes         | No                 |
-| /sys/internal/specs/openapi | Yes         | No                 |
+| /sys/generate-root          | Yes         | Partial            |
+| /sys/internal/specs/openapi | Yes         | Yes                |
 | /sys/plugins/catalog        | Yes         | Partial            |
-| /sys/policy                 | Yes         | No                 |
-| /sys/policies               | Yes         | No*                |
-| /sys/pprof                  | Yes         | No                 |
+| /sys/policy                 | Yes         | Yes                |
+| /sys/policies               | Yes         | Partial*           |
+| /sys/pprof                  | Yes         | Partial            |
 | /sys/raw                    | Yes         | No                 |
 | /sys/sealwrap/rewrap        | Yes         | No*                |
-| /sys/tools                  | Yes         | No                 |
+| /sys/tools                  | Yes         | Yes                |
 | /sys/rekey                  | Yes         | Partial            |
 | /sys/rekey-recovery-key     | Yes         | No                 |
 | /sys/replication            | Yes         | No*                |
@@ -249,7 +249,7 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/in-flight-req          | Yes         | Yes                |
 | /sys/internal/counters/activity | Yes     | Yes                |
 | /sys/internal/ui/resultant-acl | Yes      | Yes                |
-| /sys/locked-users           | Yes         | Partial            |
+| /sys/locked-users           | Yes         | Yes                |
 | /sys/loggers                | Yes         | Yes                |
 | /sys/managed-keys           | Yes         | No*                |
 | /sys/plugins/runtimes/catalog | Yes       | Yes                |
@@ -265,7 +265,7 @@ Vault::LdapStrategy strategy{"user", "password", Vault::Path{"corp-ldap"}};
 | /sys/oauth-resource-server  | Yes         | No*                |
 | /sys/config/ui/custom-messages | Yes      | No*                |
 | /sys/config/ui/login/default-auth | Yes   | No*                |
-| /sys/decode-token           | Yes         | No                 |
+| /sys/decode-token           | Yes         | Yes                |
 | /sys/generate-recovery-token | Yes        | No                 |
 | /sys/internal/ui/*-messages | Yes         | Yes                |
 | /sys/internal/ui/default-auth-methods | Yes | No*              |

@@ -6,6 +6,24 @@ history.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Sys::Auditing` sent every request to `/v1/sys/config/auditingrequest-headers`,
+  without the slash, so listing, reading, creating, updating and deleting
+  audited request headers all failed with a 404.
+
+### Changed
+
+- `GoogleCloud::Secrets::generateSecretToken` and `generateSecretKey` stay in
+  1.0: Vault has deprecated `gcp/token/:roleset` and `gcp/key/:roleset` but
+  still serves them. They will be removed after Vault removes the endpoints.
+  `UPGRADING.md` lists them under "Methods that stay".
+- The integration tests cover far more of the API: 88 test cases, up from 38,
+  run against the dev server, including JWT login with Vault's own identity
+  tokens, database static roles, lease management and Transit key import. The
+  unit tests now check the method and URL of every endpoint, including the
+  classes that predate the endpoint tables.
+
 ## [0.65.1] - 2026-12-06
 
 ### Added

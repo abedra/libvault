@@ -25,5 +25,5 @@ std::optional<std::string> Vault::Sys::Auditing::del(const Path &path) {
 }
 
 Vault::Url Vault::Sys::Auditing::getUrl(const Vault::Path &path) {
-  return client_.getUrl("/v1/sys/config/auditing", path);
+  return client_.getUrl("/v1/sys/config/auditing/", path);
 }

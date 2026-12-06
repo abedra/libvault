@@ -286,11 +286,13 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/TestHelpers.h
       test/integration/AppRoleTests.cpp
       test/integration/AuthAdditionsTests.cpp
+      test/integration/AuthCoverageTests.cpp
       test/integration/engines/KeyValueTests.cpp
       test/integration/AuthenticationStrategies.cpp
       test/integration/engines/TransitTests.cpp
       test/integration/system/SysTests.cpp
       test/integration/system/SysAdditionsTests.cpp
+      test/integration/system/SysCoverageTests.cpp
       test/integration/system/AuthTests.cpp
       test/integration/engines/TotpTests.cpp
       test/integration/engines/CubbyholeTests.cpp
@@ -298,6 +300,9 @@ if(LIBVAULT_BUILD_TESTS)
       test/integration/engines/RabbitMqTests.cpp
       test/integration/engines/DatabaseTests.cpp
       test/integration/engines/EngineAdditionsTests.cpp
+      test/integration/engines/EngineCoverageTests.cpp
+      test/integration/engines/IdentityCoverageTests.cpp
+      test/integration/engines/CryptoCoverageTests.cpp
       test/integration/TokensTests.cpp)
     target_include_directories(libvault_integration_test SYSTEM PRIVATE lib)
     target_link_libraries(libvault_integration_test

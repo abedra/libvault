@@ -12,32 +12,8 @@
 // its own, which also exercises the custom mount constructors, and disables
 // it afterwards.
 
-namespace {
-nlohmann::json parse(const std::optional<std::string> &response) {
-  REQUIRE(response);
-  return nlohmann::json::parse(response.value());
-}
-
-// Enables an auth method for the life of a test.
-class TestAuthMount {
-public:
-  TestAuthMount(const Vault::Client &client, std::string path,
-                const std::string &type)
-      : auth_(client), path_(std::move(path)) {
-    auth_.disable(path_);
-    REQUIRE(auth_.enable(path_, {{"type", type}}));
-  }
-  ~TestAuthMount() { auth_.disable(path_); }
-  TestAuthMount(const TestAuthMount &) = delete;
-  TestAuthMount &operator=(const TestAuthMount &) = delete;
-
-  [[nodiscard]] const Vault::Path &path() const { return path_; }
-
-private:
-  Vault::Sys::Auth auth_;
-  Vault::Path path_;
-};
-} // namespace
+using TestHelpers::parse;
+using TestHelpers::TestAuthMount;
 
 TEST_CASE("AppRole properties, local secret IDs and tidy") {
   Vault::Client vaultClient = TestHelpers::Token::login();

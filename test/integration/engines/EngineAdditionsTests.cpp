@@ -11,32 +11,8 @@
 // external service. Engines are mounted at a path of their own for the test
 // and unmounted after it.
 
-namespace {
-nlohmann::json parse(const std::optional<std::string> &response) {
-  REQUIRE(response);
-  return nlohmann::json::parse(response.value());
-}
-
-// Mounts a secrets engine for the life of a test.
-class TestMount {
-public:
-  TestMount(const Vault::Client &client, std::string path,
-            const std::string &type, const Vault::Parameters &options = {})
-      : mounts_(client), mount_(std::move(path)) {
-    mounts_.disable(mount_);
-    REQUIRE(mounts_.enable(mount_, {{"type", type}}, options, {}));
-  }
-  ~TestMount() { mounts_.disable(mount_); }
-  TestMount(const TestMount &) = delete;
-  TestMount &operator=(const TestMount &) = delete;
-
-  [[nodiscard]] const Vault::SecretMount &mount() const { return mount_; }
-
-private:
-  Vault::Sys::Mounts mounts_;
-  Vault::SecretMount mount_;
-};
-} // namespace
+using TestHelpers::parse;
+using TestHelpers::TestMount;
 
 TEST_CASE("Pki issuers, keys and configuration") {
   Vault::Client vaultClient = TestHelpers::Token::login();

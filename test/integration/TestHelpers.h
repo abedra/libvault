@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -18,8 +19,8 @@ static std::string getOrDefault(const char *name,
 }
 
 inline void responseErrorCallback(Vault::HttpResponse err) {
-  std::cout << "Response error :" << err.statusCode << " " << err.body
-            << std::endl;
+  std::cout << "Response error: " << err.statusCode << " " << err.url << " "
+            << err.body << std::endl;
 }
 
 inline void emptyResponseErrorCallback(Vault::HttpResponse err) {}
@@ -33,10 +34,56 @@ template <typename T> void print_response(std::optional<T> response) {
 }
 
 namespace TestHelpers {
+// Parses a response that must be present.
+inline nlohmann::json parse(const std::optional<std::string> &response) {
+  REQUIRE(response);
+  return nlohmann::json::parse(response.value());
+}
+
+// Mounts a secrets engine for the life of a test.
+class TestMount {
+public:
+  TestMount(const Vault::Client &client, std::string path,
+            const std::string &type, const Vault::Parameters &options = {})
+      : mounts_(client), mount_(std::move(path)) {
+    mounts_.disable(mount_);
+    REQUIRE(mounts_.enable(mount_, {{"type", type}}, options, {}));
+  }
+  ~TestMount() { mounts_.disable(mount_); }
+  TestMount(const TestMount &) = delete;
+  TestMount &operator=(const TestMount &) = delete;
+
+  [[nodiscard]] const Vault::SecretMount &mount() const { return mount_; }
+
+private:
+  Vault::Sys::Mounts mounts_;
+  Vault::SecretMount mount_;
+};
+
+// Enables an auth method for the life of a test.
+class TestAuthMount {
+public:
+  TestAuthMount(const Vault::Client &client, std::string path,
+                const std::string &type)
+      : auth_(client), path_(std::move(path)) {
+    auth_.disable(path_);
+    REQUIRE(auth_.enable(path_, {{"type", type}}));
+  }
+  ~TestAuthMount() { auth_.disable(path_); }
+  TestAuthMount(const TestAuthMount &) = delete;
+  TestAuthMount &operator=(const TestAuthMount &) = delete;
+
+  [[nodiscard]] const Vault::Path &path() const { return path_; }
+
+private:
+  Vault::Sys::Auth auth_;
+  Vault::Path path_;
+};
+
 namespace Token {
-inline Vault::Client login() {
-  Vault::Token token{getOrDefault("VAULT_ROOT_TOKEN", "")};
-  Vault::TokenStrategy tokenStrategy{token};
+// A client that uses the given token, such as one from a user's login.
+inline Vault::Client login(const std::string &value) {
+  Vault::TokenStrategy tokenStrategy{Vault::Token{value}};
   Vault::HttpErrorCallback httpErrorCallback = [&](const std::string &err) {
     std::cout << err << std::endl;
   };
@@ -48,7 +95,12 @@ inline Vault::Client login() {
                              .build();
 
   return Vault::Client{config, std::move(tokenStrategy), httpErrorCallback,
-                       emptyResponseErrorCallback};
+                       responseErrorCallback};
+}
+
+// A client that uses the root token.
+inline Vault::Client login() {
+  return login(getOrDefault("VAULT_ROOT_TOKEN", ""));
 }
 } // namespace Token
 
