@@ -94,7 +94,9 @@ TEST_CASE("GitHub team and user mappings") {
   const Vault::Path team{"dev"};
   const Vault::Path user{"octocat"};
 
-  REQUIRE(github.configure({{"organization", "libvault"}}));
+  // Without organization_id, Vault looks the organization up on GitHub.
+  REQUIRE(
+      github.configure({{"organization", "libvault"}, {"organization_id", 1}}));
   REQUIRE(github.mapGithubTeams(team, {{"value", "default"}}));
   REQUIRE(github.mapGithubUsers(user, {{"value", "default"}}));
   REQUIRE(parse(github.listTeamMappings())["data"]["keys"].size() == 1);
