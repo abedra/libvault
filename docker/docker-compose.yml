@@ -32,7 +32,7 @@ services:
     networks:
       - integration
   vault:
-    image: hashicorp/vault:2.2.2
+    image: hashicorp/vault:2.2.3
     ports:
       - "8200:8200"
     environment:
@@ -51,7 +51,7 @@ services:
   # certificate login. It makes its own CA in /vault/file; script/bootstrap
   # copies the CA out for the tests.
   vault-tls:
-    image: hashicorp/vault:2.2.2
+    image: hashicorp/vault:2.2.3
     command: >
       server -dev -dev-tls -dev-tls-cert-dir=/vault/file
       -dev-listen-address=0.0.0.0:8200
