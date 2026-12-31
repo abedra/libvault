@@ -83,7 +83,7 @@ services:
   # Vault Enterprise, for the tests that need it. Starts only when asked for:
   #   VAULT_LICENSE=... docker compose --profile enterprise up -d --wait
   vault-enterprise:
-    image: hashicorp/vault-enterprise:2.2.2-ent
+    image: hashicorp/vault-enterprise:2.2.3-ent
     profiles: ["enterprise"]
     ports:
       - "8210:8200"
